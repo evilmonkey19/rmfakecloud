@@ -1,92 +1,203 @@
 @import "./theme.scss";
+@import "bootstrap/scss/bootstrap";
 
 // TODO: Remove styles which are not meant to be global into module files
 
 :root {
-    height:100%;
-    --bs-code-color: #{$action} !important;
-    --bs-body-bg: #{$background1} !important;
-    --bs-border-color: #{$foreground2} !important;
-    --bs-tertiary-bg: #{$background1} !important;
-
-    .dropdown-item {
-        --bs-dropdown-link-hover-bg: #{$background2};
-        --bs-dropdown-link-active-bg: #{$action};
-    }
-
-    .btn-outline-secondary {
-        --bs-btn-color: #{$foreground2};
-        --bs-btn-border-color: #{$foreground2};
-    }
-
-    .btn-primary {
-        --bs-btn-bg: #{$foreground2};
-        --bs-btn-color: #{$background1};
-        --bs-btn-border-color: #{$foreground2};
-
-        --bs-btn-hover-bg: #{$action};
-        --bs-btn-hover-color: #{$foreground2};
-        --bs-btn-hover-border-color: #{$action};
-
-        --bs-btn-active-bg: #{$action};
-        --bs-btn-active-color: #{$background2};
-        --bs-btn-active-border-color: #{$action};
-
-        --bs-btn-active-shadow: none;
-        --bs-btn-focus-shadow-rgb: none; // #{$action-rgb};
-    }
-
-    .btn-danger {
-        --bs-btn-bg: #{$reject};
-        --bs-btn-color: #{$foreground2};
-        --bs-btn-border-color: #{$reject};
-
-        --bs-btn-hover-bg: #{$reject};
-        --bs-btn-hover-color: #{$foreground2};
-        --bs-btn-hover-border-color: #{$reject};
-
-        --bs-btn-active-bg: #{$reject};
-        --bs-btn-active-color: #{$background2};
-        --bs-btn-active-border-color: #{$reject};
-
-        --bs-btn-active-shadow: none;
-        --bs-btn-focus-shadow-rgb: none; // #{$action-rgb};
-
-        &:hover, &:focus {
-            opacity: 0.7;
-        }
-    }
-}
-
-.form-control:focus {
-    border-color: $action !important;
-    box-shadow: none !important; // 0 0 0 0.25rem rgba(var(--bs-btn-focus-shadow-rgb), 10%) !important;
-}
-
-.card input {
-    margin-bottom: 0.5em;
-}
-
-#root > nav { 
-    backdrop-filter: blur(12px);
-    background-color: $background1;
+    height: 100%;
+    --bs-body-bg: var(--rm-bg);
+    --bs-body-color: var(--rm-text);
+    --bs-border-color: var(--rm-border);
+    --bs-secondary-bg: var(--rm-surface-muted);
+    --bs-tertiary-bg: var(--rm-surface-muted);
+    --bs-tertiary-color: var(--rm-text-secondary);
+    --bs-link-color: var(--rm-text);
+    --bs-link-color-rgb: 33, 30, 28;
+    --bs-link-hover-color: #5c4a3c;
 }
 
 html, body {
     height: 100%;
     overflow: hidden;
     background-color: $background2;
+    color: $foreground1;
+    font-family: var(--font-sans);
 }
 
 #root {
     height: 100%;
 }
 
-*:disabled {
-    color: $foreground2 !important;
-    background-color: $background2 !important;
+a {
+    color: var(--rm-text);
+}
 
-    opacity: 0.7 !important;
+.rm-page-title {
+    margin: 0 0 24px;
+    font-family: var(--font-serif);
+    font-size: var(--text-title);
+    font-weight: 400;
+    line-height: 1.25;
+    letter-spacing: -0.015em;
+    color: var(--rm-text);
+}
+
+.rm-documents-host {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+}
+
+.rm-documents-frame {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+}
+
+// Bootstrap light-theme refinements
+.btn-primary {
+    --bs-btn-bg: #{$foreground1};
+    --bs-btn-color: #fff;
+    --bs-btn-border-color: #{$foreground1};
+
+    --bs-btn-hover-bg: #{$foreground2};
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-border-color: #{$foreground2};
+
+    --bs-btn-active-bg: #{$foreground2};
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-border-color: #{$foreground2};
+
+    --bs-btn-disabled-bg: #{$foreground3};
+    --bs-btn-disabled-border-color: #{$foreground3};
+    --bs-btn-disabled-color: #fff;
+
+    --bs-btn-active-shadow: none;
+    --bs-btn-focus-shadow-rgb: 55, 50, 47;
+}
+
+.btn-secondary {
+    --bs-btn-bg: #{$background1};
+    --bs-btn-color: #{$foreground1};
+    --bs-btn-border-color: #{$foreground1};
+
+    --bs-btn-hover-bg: #{$background2};
+    --bs-btn-hover-color: #{$foreground1};
+    --bs-btn-hover-border-color: #{$foreground1};
+
+    --bs-btn-active-bg: #{$background2};
+    --bs-btn-active-color: #{$foreground1};
+    --bs-btn-active-border-color: #{$foreground1};
+}
+
+.btn-outline {
+    --bs-btn-color: #{$foreground2};
+    --bs-btn-border-color: #c9c0b2;
+    --bs-btn-hover-bg: #{$background2};
+    --bs-btn-hover-color: #{$foreground1};
+    --bs-btn-hover-border-color: #{$foreground1};
+    --bs-btn-active-bg: #{$background2};
+    --bs-btn-active-color: #{$foreground1};
+    --bs-btn-active-border-color: #{$foreground1};
+}
+
+.btn-outline-secondary {
+    --bs-btn-color: #{$foreground2};
+    --bs-btn-border-color: #c9c0b2;
+    --bs-btn-hover-bg: #{$background2};
+    --bs-btn-hover-color: #{$foreground1};
+    --bs-btn-hover-border-color: #{$foreground1};
+}
+
+.btn-danger {
+    --bs-btn-bg: #{$reject};
+    --bs-btn-color: #fff;
+    --bs-btn-border-color: #{$reject};
+    --bs-btn-hover-bg: #8f1e18;
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-border-color: #8f1e18;
+    --bs-btn-active-bg: #8f1e18;
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-border-color: #8f1e18;
+}
+
+.form-control,
+.form-select {
+    background-color: $background1;
+    color: $foreground1;
+    border-color: #c9c0b2;
+
+    &:focus {
+        border-color: $foreground2 !important;
+        box-shadow: 0 0 0 2px rgba(55, 50, 47, 0.12) !important;
+    }
+}
+
+.card {
+    --bs-card-bg: #{$background1};
+    --bs-card-border-color: var(--rm-border);
+    --bs-card-color: #{$foreground1};
+}
+
+.card-header,
+.card-footer {
+    background-color: #f3efe8;
+    border-color: #{$background2};
+}
+
+.dropdown-menu {
+    --bs-dropdown-bg: #{$background1};
+    --bs-dropdown-color: #{$foreground1};
+    --bs-dropdown-border-color: var(--rm-border);
+    --bs-dropdown-link-color: #{$foreground1};
+    --bs-dropdown-link-hover-bg: #{$background2};
+    --bs-dropdown-link-hover-color: #{$foreground1};
+    --bs-dropdown-link-active-bg: #{$foreground1};
+    --bs-dropdown-link-active-color: #fff;
+}
+
+.modal-content {
+    background-color: $background1;
+    color: $foreground1;
+}
+
+.modal-header,
+.modal-footer {
+    border-color: var(--rm-border);
+}
+
+.table {
+    --bs-table-bg: transparent;
+    --bs-table-color: #{$foreground1};
+    --bs-table-border-color: var(--rm-border);
+    --bs-table-striped-bg: #f3efe8;
+    --bs-table-striped-color: #{$foreground1};
+    --bs-table-hover-bg: var(--rm-hover);
+    --bs-table-hover-color: #{$foreground1};
+}
+
+.alert-info {
+    background-color: #eef3f6;
+    border-color: #cfdce6;
+    color: #263f50;
+}
+
+.form-control:focus {
+    border-color: $action !important;
+}
+
+.card input {
+    margin-bottom: 0.5em;
+}
+
+*:disabled {
+    cursor: default;
+}
+
+button:disabled,
+.btn:disabled {
+    opacity: 0.55;
 }
 
 div[role="button"] > p {
@@ -106,21 +217,19 @@ canvas {
 }
 
 code {
-    padding: 0.5em;
-    background-color: $background1;
-}
-
-@media (max-width: 768px) {
-  .documents-tree {
-    max-height: 25vh !important;
-  }
+    padding: 0.2em 0.4em;
+    border-radius: 3px;
+    background-color: #ede8df;
+    color: $foreground1;
 }
 
 .container-fluid {
   box-sizing: border-box;
-  margin: 0 50px;
+  margin: 0;
+  padding-left: 0;
+  padding-right: 0;
   max-width: none;
-  width: calc(100vw - 100px) !important;
+  width: 100% !important;
 }
 
 .documents-tree {
@@ -136,7 +245,7 @@ code {
     }
 
     &:hover {
-      background-color: rgba(255, 255, 255, .1);
+      background-color: rgba(33, 30, 28, .06);
       cursor: pointer;
     }
 
@@ -144,11 +253,11 @@ code {
       white-space: nowrap;
       text-overflow: ellipsis;
       overflow: hidden;
+      color: $foreground1;
       &.is-folder {
-        font-weight: bold;
+        font-weight: 600;
       }
     }
-
   }
 }
 
@@ -159,11 +268,11 @@ code {
     display: flex;
     align-items: center;
     padding: 0.5em 0.8em;
-    background-color: $background2;
-    border-bottom: 2px solid $foreground1;
-    font-weight: bold;
-    font-size: 0.9em;
-    color: $foreground1;
+    background-color: #f3efe8;
+    border-bottom: 1px solid var(--rm-border);
+    font-weight: 600;
+    font-size: 0.85em;
+    color: $foreground2;
 
     .filelist-header-cell {
       display: flex;
@@ -174,7 +283,7 @@ code {
         cursor: pointer;
 
         &:hover {
-          color: $action;
+          color: $foreground1;
         }
       }
 
@@ -186,20 +295,22 @@ code {
   }
 
   .filelist-item {
+    color: $foreground1;
+
     &:hover {
-      background-color: rgba(255, 255, 255, .1);
-      border-bottom: 1px solid $background2;
+      background-color: rgba(33, 30, 28, .05);
+      border-bottom: 1px solid var(--rm-border);
       cursor: pointer;
     }
 
     .is-folder {
-      font-weight: bold;
+      font-weight: 600;
     }
 
     .filelist-metadata {
-      color: $foreground2;
+      color: $foreground3;
       font-size: 0.8em;
-      padding:  0 0.5em;
+      padding: 0 0.5em;
     }
 
     .filelist-checkbox {
@@ -217,15 +328,16 @@ code {
   .filegrid-folder-item {
     display: inline-grid;
     padding: 0.5em;
+    color: $foreground1;
 
     &:hover {
-      background-color: rgba(255, 255, 255, .1);
+      background-color: rgba(33, 30, 28, .05);
       cursor: pointer;
     }
 
     .filegrid-metadata {
       font-weight: normal;
-      color: $foreground2;
+      color: $foreground3;
       font-size: 0.8em;
     }
   }
@@ -249,7 +361,7 @@ code {
   }
 
   .filegrid-folder-item {
-    font-weight: bold;
+    font-weight: 600;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -268,8 +380,6 @@ code {
 main h2 {
     padding: 0.5em 0;
 }
-
-@import "bootstrap/scss/bootstrap";
 
 .flex-spacer {
   flex: 1;

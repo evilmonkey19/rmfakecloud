@@ -1,7 +1,7 @@
 import DocumentTree from "./Tree";
 import apiservice from "../../services/api.service"
 import { useEffect, useRef, useState } from "react";
-import { useParams, useHistory } from "react-router-dom";
+import { useParams, useHistory, useLocation } from "react-router-dom";
 import { Container, Row, Col } from "react-bootstrap";
 import File from "./File";
 import Folder from "./Folder";
@@ -20,12 +20,19 @@ export default function DocumentList() {
   const [term, setTerm] = useState("");
   const [showSearch, setShowSearch] = useState(false);
   const [counter, setCounter] = useState(0);
+  useEffect(() => {
+    const onLibraryChanged = () => setCounter((prev) => prev + 1);
+    window.addEventListener("rm-library-changed", onLibraryChanged);
+    return () => window.removeEventListener("rm-library-changed", onLibraryChanged);
+  }, []);
   const [entries, setEntries] = useState([])
   const [initialSelectionSet, setInitialSelectionSet] = useState(false);
   const [treeHeight, setTreeHeight] = useState(700);
 
   const { itemId } = useParams();
   const history = useHistory();
+  const location = useLocation();
+  const legacyRoute = location.pathname.startsWith("/documents");
   const { state: { user } } = useAuthState();
 
   const treeRef = useRef(null);
@@ -61,8 +68,9 @@ export default function DocumentList() {
     setSelected(node);
     toggleNode(node);
 
-    // Update URL with selected item ID
-    if (node && node.id) {
+    // Update URL with selected item ID on the legacy /documents route only;
+    // when embedded at / (My files) keep the URL stable.
+    if (legacyRoute && node && node.id) {
       // Don't add root and trash to URL, keep as /documents
       if (node.id === 'root' || node.id === 'trash') {
         history.push('/documents');
@@ -189,7 +197,7 @@ export default function DocumentList() {
     if (!result) {
       // Item doesn't exist in our data
       toast.warning(`Item not found, returning to root`);
-      history.push('/documents');
+      history.push(legacyRoute ? '/documents' : '/');
       return;
     }
 

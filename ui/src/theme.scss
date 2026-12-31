@@ -1,12 +1,13 @@
-//$background1: #211E1C;
-$background1: rgb(33,37,41);
-$background2: #0f0f0f;
+// Legacy SCSS variables mapped to the light reMarkable-like theme.
+// New code should use the CSS variables in styles/tokens.css.
+$background1: #ffffff;
+$background2: #f9f6f1;
 
-$foreground1: #f8f7f6;
-$foreground2: #e8e3d9;
-$foreground3: #e4dbaf;
+$foreground1: #211e1c;
+$foreground2: #37322f;
+$foreground3: #6f6963;
 
 $action-rgb: 238, 123, 48;
-$action: #EE7B30;
-$accept: #00e676;
-$reject: #ff1744;
+$action: #ee7b30;
+$accept: #2f7d4f;
+$reject: #b3261e;

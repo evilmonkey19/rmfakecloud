@@ -12,27 +12,28 @@ const Login = () => {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
 
-  const { state, dispatch } = useAuthState(); //read the values of loading and errorMessage from context
+  const { state, dispatch } = useAuthState();
   const { errorMessage, loading } = state;
 
   const handleLogin = async (e) => {
     e.preventDefault();
 
     let payload = { email: username, password };
-    try {
-      await loginUser(dispatch, payload);
-      history.push("/documents"); //TODO: usenavigate or return redirect
-    } catch (error) {
-      console.log(error);
+    const user = await loginUser(dispatch, payload);
+    if (user) {
+      history.push("/");
     }
   };
 
   return (
     <div className={styles.container}>
       <div className={styles.formContainer}>
-        {errorMessage ? <p className={styles.error}>{errorMessage}</p> : null}
+        <h1 className={styles.title}>Log in</h1>
+        {errorMessage ? (
+          <p role="alert" className={styles.error}>{errorMessage}</p>
+        ) : null}
 
-        <Form>
+        <Form onSubmit={handleLogin} autoComplete="on">
           <Form.Group className="mb-3">
             <Form.Label htmlFor="username">Username</Form.Label>
             <Form.Control
@@ -41,9 +42,9 @@ const Login = () => {
               autoFocus
               onChange={(e) => setUsername(e.target.value)}
               disabled={loading}
-              placeholder="Username" 
+              placeholder="Username"
               autoComplete="username"
-              />
+            />
           </Form.Group>
 
           <Form.Group className="mb-3">
@@ -54,16 +55,15 @@ const Login = () => {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               disabled={loading}
-              placeholder="Password" 
+              placeholder="Password"
               autoComplete="current-password"
-              />
+            />
           </Form.Group>
 
-          <Button type="submit" onClick={handleLogin} disabled={loading}>
-            Login
+          <Button type="submit" className={styles.submit} disabled={loading}>
+            Log in
           </Button>
         </Form>
-
       </div>
     </div>
   );
