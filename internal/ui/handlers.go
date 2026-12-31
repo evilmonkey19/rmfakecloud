@@ -376,6 +376,79 @@ func (app *ReactAppWrapper) deleteDocument(c *gin.Context) {
 	c.Status(http.StatusOK)
 }
 
+func (app *ReactAppWrapper) moveDocuments(c *gin.Context) {
+	upd := viewmodel.MoveDocs{}
+	if err := c.ShouldBindJSON(&upd); err != nil {
+		badReq(c, err.Error())
+		return
+	}
+	if len(upd.DocumentIDs) == 0 {
+		badReq(c, "no documents selected")
+		return
+	}
+	backend := app.getBackend(c)
+	if err := backend.MoveDocuments(userID(c), upd.DocumentIDs, upd.ParentID); err != nil {
+		badReq(c, err.Error())
+		return
+	}
+	c.Status(http.StatusOK)
+}
+
+func (app *ReactAppWrapper) favoriteDocuments(c *gin.Context) {
+	upd := viewmodel.FavoriteDocs{}
+	if err := c.ShouldBindJSON(&upd); err != nil {
+		badReq(c, err.Error())
+		return
+	}
+	if len(upd.DocumentIDs) == 0 {
+		badReq(c, "no documents selected")
+		return
+	}
+	backend := app.getBackend(c)
+	if err := backend.SetDocumentsPinned(userID(c), upd.DocumentIDs, upd.Pinned); err != nil {
+		badReq(c, err.Error())
+		return
+	}
+	c.Status(http.StatusOK)
+}
+
+func (app *ReactAppWrapper) tagDocuments(c *gin.Context) {
+	upd := viewmodel.TagDocs{}
+	if err := c.ShouldBindJSON(&upd); err != nil {
+		badReq(c, err.Error())
+		return
+	}
+	if len(upd.DocumentIDs) == 0 {
+		badReq(c, "no documents selected")
+		return
+	}
+	backend := app.getBackend(c)
+	if err := backend.UpdateDocumentTags(userID(c), upd.DocumentIDs, upd.Add, upd.Remove); err != nil {
+		badReq(c, err.Error())
+		return
+	}
+	c.Status(http.StatusOK)
+}
+
+func (app *ReactAppWrapper) duplicateDocuments(c *gin.Context) {
+	upd := viewmodel.DuplicateDocs{}
+	if err := c.ShouldBindJSON(&upd); err != nil {
+		badReq(c, err.Error())
+		return
+	}
+	if len(upd.DocumentIDs) == 0 {
+		badReq(c, "no documents selected")
+		return
+	}
+	backend := app.getBackend(c)
+	created, err := backend.DuplicateDocuments(userID(c), upd.DocumentIDs)
+	if err != nil {
+		badReq(c, err.Error())
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"documentIds": created})
+}
+
 func (app *ReactAppWrapper) createFolder(c *gin.Context) {
 	upd := viewmodel.NewFolder{}
 	if err := c.ShouldBindJSON(&upd); err != nil {

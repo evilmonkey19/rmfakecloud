@@ -246,3 +246,23 @@ type NewNotebook struct {
 	ParentID string `json:"parentId"`
 	Name     string `json:"name"`
 }
+
+type MoveDocs struct {
+	DocumentIDs []string `json:"documentIds"`
+	ParentID    string   `json:"parentId"`
+}
+
+type FavoriteDocs struct {
+	DocumentIDs []string `json:"documentIds"`
+	Pinned      bool     `json:"pinned"`
+}
+
+type TagDocs struct {
+	DocumentIDs []string `json:"documentIds"`
+	Add         []string `json:"add"`
+	Remove      []string `json:"remove"`
+}
+
+type DuplicateDocs struct {
+	DocumentIDs []string `json:"documentIds"`
+}

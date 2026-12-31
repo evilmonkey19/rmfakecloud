@@ -104,6 +104,65 @@
   white-space: nowrap;
 }
 
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: 0 0 auto;
+}
+
+.selectAllButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--rm-text-secondary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--rm-hover);
+    color: var(--rm-text);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--rm-focus);
+    outline-offset: 2px;
+  }
+}
+
+.selectAllBox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--rm-border-strong);
+  border-radius: 4px;
+  background: var(--rm-surface);
+  color: #fff;
+}
+
+.selectAllBoxOn {
+  border-color: var(--rm-text);
+  background: var(--rm-text);
+}
+
+.selectAllDash {
+  width: 10px;
+  height: 2px;
+  border-radius: 1px;
+  background: #fff;
+}
+
 .sortWrap {
   position: relative;
   flex: 0 0 auto;
@@ -244,6 +303,7 @@
 }
 
 .folderTile {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -264,6 +324,15 @@
     outline: 2px solid var(--rm-focus);
     outline-offset: 2px;
   }
+
+  &:hover .folderIcon,
+  &:focus-within .folderIcon,
+  .selecting & .folderIcon,
+  &:hover .folderStar,
+  &:focus-within .folderStar,
+  .selecting & .folderStar {
+    opacity: 0;
+  }
 }
 
 .folderIcon {
@@ -271,6 +340,7 @@
   width: 22px;
   height: 22px;
   color: #222222;
+  transition: opacity 0.12s ease;
 }
 
 .folderName {
@@ -291,6 +361,7 @@
   width: 19px;
   height: 19px;
   color: #000000;
+  transition: opacity 0.12s ease;
 }
 
 .card {
@@ -305,6 +376,16 @@
     outline: 2px solid var(--rm-focus);
     outline-offset: 4px;
   }
+}
+
+.cardMedia {
+  position: relative;
+  width: 100%;
+}
+
+.cardSelected .cardMedia {
+  box-shadow: 0 0 0 2px var(--rm-text);
+  border-radius: 2px;
 }
 
 .thumb {
@@ -417,11 +498,12 @@
 }
 
 .listRow {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 16px;
   min-width: 0;
-  padding: 10px 8px;
+  padding: 10px 38px 10px 40px;
   border-bottom: 1px solid var(--rm-border);
   color: #222222;
   text-decoration: none;
@@ -433,6 +515,14 @@
   &:focus-visible {
     outline: 2px solid var(--rm-focus);
     outline-offset: -2px;
+  }
+}
+
+.listRowSelected {
+  background: var(--rm-selected);
+
+  &:hover {
+    background: var(--rm-selected);
   }
 }
 
@@ -587,5 +677,157 @@
 
   .listMeta {
     font-size: 12px;
+  }
+}
+
+
+/* Selection controls on items */
+.checkbox {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  box-sizing: border-box;
+  border: 1.5px solid #6f6963;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.96);
+  color: #ffffff;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.12s ease, background 0.12s ease;
+
+  &:hover {
+    border-color: #211e1c;
+  }
+
+  &:focus-visible {
+    opacity: 1;
+    outline: 2px solid var(--rm-focus);
+    outline-offset: 2px;
+  }
+}
+
+.checkboxOn {
+  opacity: 1;
+  border-color: #211e1c;
+  background: #211e1c;
+}
+
+.folderTile .checkbox,
+.listRow .checkbox {
+  top: 50%;
+  transform: translateY(-50%);
+  left: 8px;
+}
+
+.folderTile:hover .checkbox,
+.folderTile:focus-within .checkbox,
+.card:hover .checkbox,
+.card:focus-within .checkbox,
+.listRow:hover .checkbox,
+.listRow:focus-within .checkbox,
+.selecting .checkbox {
+  opacity: 1;
+}
+
+.moreButton {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--rm-text-secondary);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.12s ease, background 0.12s ease;
+
+  &:hover {
+    background: #ffffff;
+    color: var(--rm-text);
+  }
+
+  &:focus-visible {
+    opacity: 1;
+    outline: 2px solid var(--rm-focus);
+    outline-offset: 2px;
+  }
+}
+
+.folderTile .moreButton,
+.listRow .moreButton {
+  top: 50%;
+  right: 4px;
+  width: 26px;
+  height: 26px;
+  transform: translateY(-50%);
+  background: rgba(255, 255, 255, 0.8);
+}
+
+.folderTile:hover .moreButton,
+.folderTile:focus-within .moreButton,
+.folderTileSelected .moreButton,
+.card:hover .moreButton,
+.card:focus-within .moreButton,
+.cardSelected .moreButton,
+.listRow:hover .moreButton,
+.listRow:focus-within .moreButton,
+.listRowSelected .moreButton {
+  opacity: 1;
+}
+
+.folderTileSelected {
+  background: #d3cab8;
+  box-shadow: inset 0 0 0 1.5px #a79a84;
+
+  &:hover {
+    background: #d3cab8;
+  }
+}
+
+.dropTarget {
+  outline: 2px solid var(--rm-focus);
+  outline-offset: 2px;
+  background: #dce8f1;
+}
+
+.crumbDrop {
+  background: #dce8f1;
+  text-decoration: underline;
+}
+
+.dragging {
+  opacity: 0.5;
+}
+
+@media (max-width: 700px) {
+  .headerActions {
+    gap: 4px;
+  }
+
+  .selectAllButton {
+    padding: 0 4px;
+    gap: 0;
+  }
+
+  .selectAllLabel {
+    display: none;
+  }
+
+  .listRow {
+    padding: 8px 34px 8px 34px;
   }
 }

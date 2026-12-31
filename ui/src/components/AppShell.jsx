@@ -3,6 +3,8 @@ import { Link, NavLink, useHistory, useLocation } from "react-router-dom";
 import { toast } from "react-toastify";
 
 import ScreenShareInvite from "./ScreenShareInvite";
+import SelectionBar from "./SelectionBar";
+import { useOrganize } from "../library/organize";
 import { NewFolderDialog, NewNotebookDialog } from "./CreateDialogs";
 import { ImportPanel, useImport } from "../library/import";
 
@@ -367,7 +369,12 @@ function TopBar({ onMenu, menuOpen, onNavigate }) {
 export default function AppShell({ children }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const location = useLocation();
+  const { selectedIds } = useLibrary();
+  const { dropProps, dropOverId } = useOrganize();
   const closeDrawer = () => setDrawerOpen(false);
+  const selectionActive = selectedIds.length > 0;
+  const myFilesDropProps = dropProps("");
+  const myFilesDrop = dropOverId === "";
 
   useEffect(() => {
     setDrawerOpen(false);
@@ -383,7 +390,9 @@ export default function AppShell({ children }) {
   }, [drawerOpen]);
 
   return (
-    <div className={styles.shell}>
+    <div className={`${styles.shell}${selectionActive ? ` ${styles.shellSelecting}` : ""}`}>
+      {selectionActive && <SelectionBar />}
+      <div className={styles.shellBody}>
       <aside
         id="app-sidebar"
         className={`${styles.sidebar}${drawerOpen ? ` ${styles.sidebarOpen}` : ""}`}
@@ -394,8 +403,9 @@ export default function AppShell({ children }) {
             to="/"
             className={`${styles.navRow} ${styles.primaryRow}${
               myFilesActive(location.pathname) ? ` ${styles.navRowActive}` : ""
-            }`}
+            }${myFilesDrop ? ` ${styles.navRowDrop}` : ""}`}
             onClick={closeDrawer}
+            {...myFilesDropProps}
           >
             <MyFilesIcon size={24} />
             <span className={styles.navLabelStrong}>My files</span>
@@ -482,10 +492,13 @@ export default function AppShell({ children }) {
       )}
 
       <div className={styles.main}>
-        <TopBar onMenu={() => setDrawerOpen((value) => !value)} menuOpen={drawerOpen} onNavigate={closeDrawer} />
+        {!selectionActive && (
+          <TopBar onMenu={() => setDrawerOpen((value) => !value)} menuOpen={drawerOpen} onNavigate={closeDrawer} />
+        )}
         <main id="main-content" className={styles.content}>
           {children}
         </main>
+      </div>
       </div>
       <ImportPanel />
       <ScreenShareInvite />

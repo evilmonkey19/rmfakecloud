@@ -185,6 +185,56 @@ class ApiServices {
       return r.json();
     });
   }
+  updateDocument(data) {
+    return fetch(`${constants.ROOT_URL}/documents`, {
+      method: "PUT",
+      headers: this.header(),
+      body: JSON.stringify(data),
+    }).then((r) => {
+      handleError(r);
+      return r;
+    });
+  }
+  moveDocuments(documentIds, parentId) {
+    return fetch(`${constants.ROOT_URL}/documents/move`, {
+      method: "POST",
+      headers: this.header(),
+      body: JSON.stringify({ documentIds, parentId: parentId || "" }),
+    }).then((r) => {
+      handleError(r);
+      return r;
+    });
+  }
+  favoriteDocuments(documentIds, pinned) {
+    return fetch(`${constants.ROOT_URL}/documents/favorite`, {
+      method: "POST",
+      headers: this.header(),
+      body: JSON.stringify({ documentIds, pinned }),
+    }).then((r) => {
+      handleError(r);
+      return r;
+    });
+  }
+  tagDocuments(documentIds, add, remove) {
+    return fetch(`${constants.ROOT_URL}/documents/tags`, {
+      method: "POST",
+      headers: this.header(),
+      body: JSON.stringify({ documentIds, add, remove }),
+    }).then((r) => {
+      handleError(r);
+      return r;
+    });
+  }
+  duplicateDocuments(documentIds) {
+    return fetch(`${constants.ROOT_URL}/documents/duplicate`, {
+      method: "POST",
+      headers: this.header(),
+      body: JSON.stringify({ documentIds }),
+    }).then((r) => {
+      handleError(r);
+      return r.json();
+    });
+  }
   createNotebook(data) {
     return fetch(`${constants.ROOT_URL}/notebooks`, {
       method: "POST",

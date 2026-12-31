@@ -41,8 +41,46 @@ func (b *backend15) CreateDocumentWithOptions(uid, filename, parent string, stre
 }
 
 func (b *backend15) UpdateDocument(uid, docID, name, parent string) (err error) {
-	return b.blobHandler.UpdateBlobDocument(uid, docID, name, parent)
+	if err = b.blobHandler.UpdateBlobDocument(uid, docID, name, parent); err != nil {
+		return err
+	}
+	b.Sync(uid)
+	return nil
 }
+
+func (b *backend15) MoveDocuments(uid string, ids []string, parent string) (err error) {
+	if err = b.blobHandler.MoveBlobDocuments(uid, ids, parent); err != nil {
+		return err
+	}
+	b.Sync(uid)
+	return nil
+}
+
+func (b *backend15) SetDocumentsPinned(uid string, ids []string, pinned bool) (err error) {
+	if err = b.blobHandler.SetBlobDocumentsPinned(uid, ids, pinned); err != nil {
+		return err
+	}
+	b.Sync(uid)
+	return nil
+}
+
+func (b *backend15) UpdateDocumentTags(uid string, ids []string, add, remove []string) (err error) {
+	if err = b.blobHandler.UpdateBlobDocumentTags(uid, ids, add, remove); err != nil {
+		return err
+	}
+	b.Sync(uid)
+	return nil
+}
+
+func (b *backend15) DuplicateDocuments(uid string, ids []string) (created []string, err error) {
+	created, err = b.blobHandler.DuplicateBlobDocuments(uid, ids)
+	if err != nil {
+		return nil, err
+	}
+	b.Sync(uid)
+	return created, nil
+}
+
 func (b *backend15) CreateFolder(uid, name, parent string) (doc *storage.Document, err error) {
 	return b.blobHandler.CreateBlobFolder(uid, name, parent)
 }
@@ -94,7 +132,11 @@ func (b *backend15) CreateQuickSheet(uid string) (doc *storage.Document, pageNum
 }
 
 func (b *backend15) DeleteDocument(uid, docID string) (err error) {
-	return b.blobHandler.DeleteBlobDocument(uid, docID)
+	if err = b.blobHandler.DeleteBlobDocument(uid, docID); err != nil {
+		return err
+	}
+	b.Sync(uid)
+	return nil
 }
 
 func (b *backend15) Sync(uid string) {

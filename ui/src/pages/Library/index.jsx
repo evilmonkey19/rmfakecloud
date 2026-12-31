@@ -1,17 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useHistory, useParams } from "react-router-dom";
 
 import {
   CheckIcon,
   ChevronLeftIcon,
   ChevronWideIcon,
   FolderFilledIcon,
+  MoreIcon,
   StarFilledIcon,
 } from "../../components/icons";
-import {
-  SORT_OPTIONS,
-  useLibrary,
-} from "../../library/store";
+import ContextMenu from "../../components/ContextMenu";
+import { SORT_OPTIONS, useLibrary } from "../../library/store";
+import { useOrganize } from "../../library/organize";
 import { DropOverlay, useImport } from "../../library/import";
 import Thumbnail from "./Thumbnail";
 import styles from "./Library.module.scss";
@@ -99,18 +99,81 @@ function metaText(entry) {
   return "";
 }
 
-function FolderTile({ entry }) {
+function ItemCheckbox({ entry, selected, onToggle }) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={selected}
+      aria-label={`${selected ? "Deselect" : "Select"} ${entry.name}`}
+      className={`${styles.checkbox}${selected ? ` ${styles.checkboxOn}` : ""}`}
+      onClick={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        onToggle(entry.id);
+      }}
+      onMouseDown={(event) => event.stopPropagation()}
+      onDragStart={(event) => event.preventDefault()}
+    >
+      {selected && <CheckIcon width={15} height={15} strokeWidth={2.6} />}
+    </button>
+  );
+}
+
+function MoreButton({ entry, onMore, className = "" }) {
+  return (
+    <button
+      type="button"
+      className={`${styles.moreButton}${className ? ` ${className}` : ""}`}
+      aria-label={`Options for ${entry.name}`}
+      title="Options"
+      onClick={(event) => onMore(event, entry)}
+      onMouseDown={(event) => event.stopPropagation()}
+      onDragStart={(event) => event.preventDefault()}
+    >
+      <MoreIcon width={18} height={18} />
+    </button>
+  );
+}
+
+function FolderTile({
+  entry,
+  selected,
+  onToggle,
+  onItemClick,
+  onContextMenu,
+  onMore,
+  onDragStart,
+  onDragEnd,
+  organize,
+}) {
   const importState = useImport();
-  const dropActive = importState?.dropFolderId === entry.id;
+  const importDrop = importState?.dropFolderId === entry.id;
+  const drop = organize.dropProps(entry.id, { openOnHover: true });
+  const dropActive = organize.dropOverId === entry.id;
+  const dragging = organize.draggingIds.includes(entry.id);
   return (
     <Link
       to={`/folder/${encodeURIComponent(entry.id)}`}
-      className={`${styles.folderTile}${dropActive ? ` ${styles.folderTileDrop}` : ""}`}
+      className={`${styles.folderTile}${selected ? ` ${styles.folderTileSelected}` : ""}${
+        dropActive ? ` ${styles.dropTarget}` : ""
+      }${importDrop ? ` ${styles.folderTileDrop}` : ""}${
+        dragging ? ` ${styles.dragging}` : ""
+      }`}
       data-id={entry.id}
+      data-item-id={entry.id}
       data-type="folder"
       data-name={entry.name}
       data-drop-folder={entry.id}
+      aria-label={entry.name}
+      draggable
+      onClick={(event) => onItemClick(event, entry)}
+      onContextMenu={(event) => onContextMenu(event, entry)}
+      onDragStart={(event) => onDragStart(event, entry)}
+      onDragEnd={onDragEnd}
+      {...drop}
     >
+      <ItemCheckbox entry={entry} selected={selected} onToggle={onToggle} />
       <FolderFilledIcon className={styles.folderIcon} width={22} height={22} />
       <span className={styles.folderName}>{entry.name}</span>
       {entry.pinned && (
@@ -121,21 +184,44 @@ function FolderTile({ entry }) {
           aria-label="Favorite"
         />
       )}
+      <MoreButton entry={entry} onMore={onMore} />
     </Link>
   );
 }
 
-function DocumentCard({ entry }) {
+function DocumentCard({
+  entry,
+  selected,
+  onToggle,
+  onItemClick,
+  onContextMenu,
+  onMore,
+  onDragStart,
+  onDragEnd,
+}) {
   const meta = metaText(entry);
   return (
     <Link
       to={`/doc/${encodeURIComponent(entry.id)}`}
-      className={styles.card}
+      className={`${styles.card}${selected ? ` ${styles.cardSelected}` : ""}${
+        entry._dragging ? ` ${styles.dragging}` : ""
+      }`}
       data-id={entry.id}
+      data-item-id={entry.id}
       data-type={entry.type}
       data-name={entry.name}
+      aria-label={entry.name}
+      draggable
+      onClick={(event) => onItemClick(event, entry)}
+      onContextMenu={(event) => onContextMenu(event, entry)}
+      onDragStart={(event) => onDragStart(event, entry)}
+      onDragEnd={onDragEnd}
     >
-      <Thumbnail entry={entry} />
+      <div className={styles.cardMedia}>
+        <Thumbnail entry={entry} />
+        <ItemCheckbox entry={entry} selected={selected} onToggle={onToggle} />
+        <MoreButton entry={entry} onMore={onMore} />
+      </div>
       <div className={styles.caption}>
         <div
           className={`${styles.cardTitleRow}${
@@ -158,45 +244,64 @@ function DocumentCard({ entry }) {
   );
 }
 
-function ListRow({ entry, kind }) {
+function ListRow({
+  entry,
+  kind,
+  selected,
+  onToggle,
+  onItemClick,
+  onContextMenu,
+  onMore,
+  onDragStart,
+  onDragEnd,
+  organize,
+}) {
   const importState = useImport();
-  if (kind === "folder") {
-    const dropActive = importState?.dropFolderId === entry.id;
-    return (
-      <Link
-        to={`/folder/${encodeURIComponent(entry.id)}`}
-        className={`${styles.listRow}${dropActive ? ` ${styles.listRowDrop}` : ""}`}
-        data-id={entry.id}
-        data-type="folder"
-        data-name={entry.name}
-        data-drop-folder={entry.id}
-      >
+  const isFolder = kind === "folder";
+  const importDrop = isFolder && importState?.dropFolderId === entry.id;
+  const drop = isFolder ? organize.dropProps(entry.id, { openOnHover: true }) : {};
+  const dropActive = isFolder && organize.dropOverId === entry.id;
+  return (
+    <Link
+      to={
+        isFolder
+          ? `/folder/${encodeURIComponent(entry.id)}`
+          : `/doc/${encodeURIComponent(entry.id)}`
+      }
+      className={`${styles.listRow}${selected ? ` ${styles.listRowSelected}` : ""}${
+        dropActive ? ` ${styles.dropTarget}` : ""
+      }${importDrop ? ` ${styles.listRowDrop}` : ""}${
+        organize.draggingIds.includes(entry.id) ? ` ${styles.dragging}` : ""
+      }`}
+      data-id={entry.id}
+      data-item-id={entry.id}
+      data-type={isFolder ? "folder" : entry.type}
+      data-name={entry.name}
+      data-drop-folder={isFolder ? entry.id : undefined}
+      aria-label={entry.name}
+      draggable
+      onClick={(event) => onItemClick(event, entry)}
+      onContextMenu={(event) => onContextMenu(event, entry)}
+      onDragStart={(event) => onDragStart(event, entry)}
+      onDragEnd={onDragEnd}
+      {...drop}
+    >
+      <ItemCheckbox entry={entry} selected={selected} onToggle={onToggle} />
+      {isFolder ? (
         <span className={`${styles.listThumb} ${styles.listThumbFolder}`}>
           <FolderFilledIcon className={styles.listFolderIcon} width={26} height={26} />
         </span>
-        <span className={styles.listName}>{entry.name}</span>
-        {entry.pinned && (
-          <StarFilledIcon className={styles.listStar} width={18} height={18} aria-label="Favorite" />
-        )}
-      </Link>
-    );
-  }
-  return (
-    <Link
-      to={`/doc/${encodeURIComponent(entry.id)}`}
-      className={styles.listRow}
-      data-id={entry.id}
-      data-type={entry.type}
-      data-name={entry.name}
-    >
-      <span className={styles.listThumb}>
-        <Thumbnail entry={entry} />
-      </span>
+      ) : (
+        <span className={styles.listThumb}>
+          <Thumbnail entry={entry} />
+        </span>
+      )}
       <span className={styles.listName}>{entry.name}</span>
-      <span className={styles.listMeta}>{metaText(entry)}</span>
+      {!isFolder && <span className={styles.listMeta}>{metaText(entry)}</span>}
       {entry.pinned && (
         <StarFilledIcon className={styles.listStar} width={18} height={18} aria-label="Favorite" />
       )}
+      <MoreButton entry={entry} onMore={onMore} />
     </Link>
   );
 }
@@ -330,7 +435,7 @@ function SortMenu() {
   );
 }
 
-function Breadcrumb({ folder, byId }) {
+function Breadcrumb({ folder, byId, organize }) {
   const chain = [];
   const seen = new Set();
   let parentId = folder?.parent;
@@ -341,9 +446,11 @@ function Breadcrumb({ folder, byId }) {
     chain.unshift(parent);
     parentId = parent.parent;
   }
+  const dropClass = (id) =>
+    `${styles.crumbLink}${organize.dropOverId === id ? ` ${styles.crumbDrop}` : ""}`;
   return (
     <nav className={styles.breadcrumb} aria-label="Breadcrumb">
-      <Link to="/" className={styles.crumbLink}>
+      <Link to="/" className={dropClass("")} {...organize.dropProps("")}>
         My files
       </Link>
       {chain.map((item) => (
@@ -351,7 +458,11 @@ function Breadcrumb({ folder, byId }) {
           <span className={styles.crumbSep} aria-hidden="true">
             /
           </span>
-          <Link to={`/folder/${encodeURIComponent(item.id)}`} className={styles.crumbLink}>
+          <Link
+            to={`/folder/${encodeURIComponent(item.id)}`}
+            className={dropClass(item.id)}
+            {...organize.dropProps(item.id)}
+          >
             {item.name}
           </Link>
         </span>
@@ -372,10 +483,24 @@ function Breadcrumb({ folder, byId }) {
 
 export default function LibraryPage({ mode = "root" }) {
   const library = useLibrary();
+  const organize = useOrganize();
   const importState = useImport();
   const dragging = Boolean(importState?.dragging);
-  const { entries, byId, loading, error, sort, view } = library;
+  const {
+    entries,
+    byId,
+    loading,
+    error,
+    sort,
+    view,
+    selection,
+    selectedIds,
+    toggleSelection,
+    clearSelection,
+    selectAll,
+  } = library;
   const params = useParams();
+  const history = useHistory();
 
   const folderId = mode === "folder" ? params.id : null;
   const folder = folderId ? byId.get(folderId) : null;
@@ -434,13 +559,302 @@ export default function LibraryPage({ mode = "root" }) {
     [isFlat, sorted]
   );
   const hasItems = folders.length > 0 || documents.length > 0;
+  const renderedEntries = useMemo(
+    () => [...folders, ...documents],
+    [folders, documents]
+  );
+  const orderedIds = useMemo(
+    () => renderedEntries.map((entry) => entry.id),
+    [renderedEntries]
+  );
+  const allSelected =
+    orderedIds.length > 0 && orderedIds.every((id) => selection.has(id));
+  const someSelected = orderedIds.some((id) => selection.has(id));
+  const selecting = selection.size > 0;
+
+  const sectionRef = useRef(null);
+  const anchorRef = useRef(null);
+  const [menu, setMenu] = useState(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
+
+  // A selection belongs to the list it was made in. Keep it while a drag
+  // hovers into a folder, otherwise clear it when navigating or unmounting.
+  useEffect(() => {
+    if (organize.isDragging) return;
+    clearSelection();
+    setMenu(null);
+    anchorRef.current = null;
+  }, [folderId, filterKey, mode, organize.isDragging, clearSelection]);
+
+  useEffect(
+    () => () => {
+      clearSelection();
+    },
+    [clearSelection]
+  );
+
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (event.defaultPrevented || event.key !== "Escape") return;
+      if (document.querySelector('[role="dialog"], [role="menu"]')) return;
+      if (!selectedIds.length) return;
+      event.preventDefault();
+      clearSelection();
+      anchorRef.current = null;
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [selectedIds.length, clearSelection]);
+
+  const toggleItem = useCallback(
+    (id) => {
+      toggleSelection(id);
+      anchorRef.current = id;
+    },
+    [toggleSelection]
+  );
+
+  const handleItemClick = (event, entry) => {
+    if (event.defaultPrevented) return;
+    const id = entry.id;
+    if (event.metaKey || event.ctrlKey) {
+      event.preventDefault();
+      toggleSelection(id);
+      anchorRef.current = id;
+      return;
+    }
+    if (event.shiftKey) {
+      event.preventDefault();
+      const order = orderedIds;
+      const anchor =
+        anchorRef.current && order.includes(anchorRef.current) ? anchorRef.current : id;
+      const from = order.indexOf(anchor);
+      const to = order.indexOf(id);
+      if (from >= 0 && to >= 0) {
+        const start = Math.min(from, to);
+        const end = Math.max(from, to);
+        selectAll(order.slice(start, end + 1));
+        if (!anchorRef.current) anchorRef.current = id;
+      }
+      return;
+    }
+    if (selection.size > 1 || (selection.size === 1 && !selection.has(id))) {
+      event.preventDefault();
+      toggleSelection(id);
+      anchorRef.current = id;
+      return;
+    }
+    if (selection.size === 1 && selection.has(id)) {
+      clearSelection();
+      anchorRef.current = id;
+      return;
+    }
+    anchorRef.current = id;
+  };
+
+  const ensureMenuSelection = (entry) => {
+    if (!selection.has(entry.id)) {
+      selectAll([entry.id]);
+      anchorRef.current = entry.id;
+    }
+  };
+
+  const handleContextMenu = (event, entry) => {
+    event.preventDefault();
+    ensureMenuSelection(entry);
+    setMenu({ x: event.clientX, y: event.clientY });
+  };
+
+  const handleMore = (event, entry) => {
+    event.preventDefault();
+    event.stopPropagation();
+    ensureMenuSelection(entry);
+    const rect = event.currentTarget.getBoundingClientRect();
+    setMenu({ x: rect.right, y: rect.bottom + 4 });
+  };
+
+  const handleDragStart = (event, entry) => {
+    const ids = selection.has(entry.id) ? selectedIds : [entry.id];
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData("application/x-rm-ids", JSON.stringify(ids));
+      event.dataTransfer.setData(
+        "text/plain",
+        ids.length === 1 ? entry.name : `${ids.length} items`
+      );
+    }
+    organize.beginDrag(ids);
+  };
+
+  const handleDragEnd = () => organize.endDrag();
+
+  const openMenuForItem = (id, x, y) => {
+    const entry = byId.get(id);
+    if (!entry) return;
+    ensureMenuSelection(entry);
+    setMenu({ x, y });
+  };
+
+  const moveFocus = (event) => {
+    const target = event.target;
+    const activeItem = target?.closest?.("[data-item-id]");
+    const list = Array.from(sectionRef.current?.querySelectorAll("[data-item-id]") || []);
+    if (!list.length) return;
+    let nextEl = null;
+    if (!activeItem) {
+      nextEl = list[0];
+    } else if (event.key === "Home") {
+      nextEl = list[0];
+    } else if (event.key === "End") {
+      nextEl = list[list.length - 1];
+    } else {
+      const rect = activeItem.getBoundingClientRect();
+      const dir = {
+        ArrowLeft: [-1, 0],
+        ArrowRight: [1, 0],
+        ArrowUp: [0, -1],
+        ArrowDown: [0, 1],
+      }[event.key];
+      let best = null;
+      let bestScore = Infinity;
+      for (const el of list) {
+        if (el === activeItem) continue;
+        const r = el.getBoundingClientRect();
+        const dx = r.left + r.width / 2 - (rect.left + rect.width / 2);
+        const dy = r.top + r.height / 2 - (rect.top + rect.height / 2);
+        const primary = dir[0] !== 0 ? dx * dir[0] : dy * dir[1];
+        if (primary <= 4) continue;
+        const perpendicular = dir[0] !== 0 ? Math.abs(dy) : Math.abs(dx);
+        const score = primary + perpendicular * 2;
+        if (score < bestScore) {
+          bestScore = score;
+          best = el;
+        }
+      }
+      if (!best) {
+        const idx = list.indexOf(activeItem);
+        if (dir[0] === 1 || dir[1] === 1) best = list[Math.min(list.length - 1, idx + 1)];
+        else if (dir[0] === -1 || dir[1] === -1) best = list[Math.max(0, idx - 1)];
+      }
+      nextEl = best;
+    }
+    if (nextEl) {
+      event.preventDefault();
+      nextEl.focus();
+      nextEl.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  };
+
+  const handleKeyDown = (event) => {
+    const target = event.target;
+    const tag = target?.tagName;
+    if (target?.closest?.('[role="dialog"], [role="menu"]')) return;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable) {
+      return;
+    }
+    const activeItem = target?.closest?.("[data-item-id]");
+    const key = event.key;
+
+    if (key === "Escape") {
+      if (menu) {
+        setMenu(null);
+        event.preventDefault();
+        return;
+      }
+      if (selectedIds.length) {
+        event.preventDefault();
+        clearSelection();
+        anchorRef.current = null;
+      }
+      return;
+    }
+    if (key === "ContextMenu" || (event.shiftKey && key === "F10")) {
+      if (activeItem) {
+        event.preventDefault();
+        const rect = activeItem.getBoundingClientRect();
+        openMenuForItem(activeItem.dataset.itemId, rect.left + 24, rect.bottom + 4);
+      }
+      return;
+    }
+    if (key === " " || event.code === "Space") {
+      if (activeItem && !target.closest("button") && !target.closest("input")) {
+        event.preventDefault();
+        const id = activeItem.dataset.itemId;
+        toggleSelection(id);
+        anchorRef.current = id;
+      }
+      return;
+    }
+    if (key === "Enter") {
+      if (activeItem && target.matches?.("a[data-item-id]")) {
+        event.preventDefault();
+        const href = target.getAttribute("href");
+        clearSelection();
+        if (href) history.push(href);
+      }
+      return;
+    }
+    if (key === "F2") {
+      if (selectedIds.length === 1) {
+        event.preventDefault();
+        organize.openRename(selectedIds[0]);
+      } else if (selectedIds.length === 0 && activeItem) {
+        event.preventDefault();
+        organize.openRename(activeItem.dataset.itemId);
+      }
+      return;
+    }
+    if (key === "Delete") {
+      if (selectedIds.length) {
+        event.preventDefault();
+        organize.trashItems(selectedIds);
+      } else if (activeItem) {
+        event.preventDefault();
+        organize.trashItems([activeItem.dataset.itemId]);
+      }
+      return;
+    }
+    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(key)) {
+      if (!activeItem && target !== sectionRef.current) return;
+      moveFocus(event);
+    }
+  };
+
+  const toggleSelectAll = () => {
+    if (allSelected) {
+      clearSelection();
+      anchorRef.current = null;
+    } else {
+      selectAll(orderedIds);
+      anchorRef.current = orderedIds[0] || null;
+    }
+  };
+
+  const itemProps = (entry) => ({
+    entry,
+    selected: selection.has(entry.id),
+    onToggle: toggleItem,
+    onItemClick: handleItemClick,
+    onContextMenu: handleContextMenu,
+    onMore: handleMore,
+    onDragStart: handleDragStart,
+    onDragEnd: handleDragEnd,
+    organize,
+  });
 
   return (
-    <section className={styles.page} data-view={view} aria-label={title}>
+    <section
+      ref={sectionRef}
+      tabIndex={-1}
+      className={`${styles.page}${selecting ? ` ${styles.selecting}` : ""}`}
+      data-view={view}
+      aria-label={title}
+      onKeyDown={handleKeyDown}
+    >
       <header className={styles.header}>
         <div className={styles.titleBlock}>
           {mode === "folder" && (
-            <Breadcrumb folder={folder} byId={byId} />
+            <Breadcrumb folder={folder} byId={byId} organize={organize} />
           )}
           <div className={styles.titleRow}>
             {mode === "folder" && (
@@ -455,7 +869,30 @@ export default function LibraryPage({ mode = "root" }) {
             <h1 className={styles.title}>{title}</h1>
           </div>
         </div>
-        <SortMenu />
+        <div className={styles.headerActions}>
+          {hasItems && (
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={allSelected ? "true" : someSelected ? "mixed" : "false"}
+              aria-label="Select all"
+              className={styles.selectAllButton}
+              onClick={toggleSelectAll}
+            >
+              <span
+                className={`${styles.selectAllBox}${
+                  allSelected || someSelected ? ` ${styles.selectAllBoxOn}` : ""
+                }`}
+                aria-hidden="true"
+              >
+                {allSelected && <CheckIcon width={14} height={14} strokeWidth={2.6} />}
+                {someSelected && !allSelected && <span className={styles.selectAllDash} />}
+              </span>
+              <span className={styles.selectAllLabel}>Select all</span>
+            </button>
+          )}
+          <SortMenu />
+        </div>
       </header>
 
       {error && (
@@ -487,7 +924,7 @@ export default function LibraryPage({ mode = "root" }) {
           {folders.length > 0 && (
             <div className={styles.folderGrid} data-testid="folder-grid">
               {folders.map((entry) => (
-                <FolderTile key={entry.id} entry={entry} />
+                <FolderTile key={entry.id} {...itemProps(entry)} />
               ))}
             </div>
           )}
@@ -498,9 +935,13 @@ export default function LibraryPage({ mode = "root" }) {
               <div className={styles.docGrid} data-testid="doc-grid">
                 {documents.map((entry) =>
                   entry.type === "folder" ? (
-                    <FolderTile key={entry.id} entry={entry} />
+                    <FolderTile key={entry.id} {...itemProps(entry)} />
                   ) : (
-                    <DocumentCard key={entry.id} entry={entry} />
+                    <DocumentCard
+                      key={entry.id}
+                      {...itemProps(entry)}
+                      entry={{ ...entry, _dragging: organize.draggingIds.includes(entry.id) }}
+                    />
                   )
                 )}
               </div>
@@ -516,13 +957,13 @@ export default function LibraryPage({ mode = "root" }) {
         >
           <div className={styles.list} data-testid="file-list">
             {folders.map((entry) => (
-              <ListRow key={entry.id} entry={entry} kind="folder" />
+              <ListRow key={entry.id} {...itemProps(entry)} kind="folder" />
             ))}
             {documents.map((entry) =>
               entry.type === "folder" ? (
-                <ListRow key={entry.id} entry={entry} kind="folder" />
+                <ListRow key={entry.id} {...itemProps(entry)} kind="folder" />
               ) : (
-                <ListRow key={entry.id} entry={entry} kind="doc" />
+                <ListRow key={entry.id} {...itemProps(entry)} kind="doc" />
               )
             )}
           </div>
@@ -530,6 +971,7 @@ export default function LibraryPage({ mode = "root" }) {
         </div>
       )}
 
+      {menu && <ContextMenu position={menu} onClose={closeMenu} />}
     </section>
   );
 }
