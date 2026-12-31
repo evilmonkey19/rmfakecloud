@@ -7,7 +7,7 @@ import { AuthProvider } from "./common/useAuthContext";
 import Role from "./common/Role";
 import { PrivateRoute } from "./components/PrivateRoute";
 import AppShell from "./components/AppShell";
-import PasscodeResets from "./components/PasscodeResets";
+import PasscodeResets, { PasscodeResetsProvider } from "./components/PasscodeResets";
 
 import Login from "./pages/Login";
 import Connect from "./pages/Connect";
@@ -49,6 +49,8 @@ function AppContent() {
   return (
     <Switch>
       <Route path="/login" component={Login} />
+      <PrivateRoute path="/connect" component={Connect} />
+      <PrivateRoute path="/pair" component={Connect} />
       <PrivateRoute path="/" component={ShellRoutes} />
       <Route component={NoMatch} />
     </Switch>
@@ -68,30 +70,29 @@ function DocumentsHost({ title }) {
 
 function ShellRoutes() {
   return (
-    <AppShell>
-      <PasscodeResets />
-      <Switch>
-        <Route exact path="/" render={() => <DocumentsHost title="My files" />} />
-        <Route
-          path="/documents/:itemId?"
-          render={() => <DocumentsHost title="Documents" />}
-        />
-        <Route path="/folder/:id" render={() => <EntryPlaceholder kind="folder" />} />
-        <Route path="/filter/:filter" component={FilterPlaceholder} />
-        <Route path="/tags" component={TagsPlaceholder} />
-        <Route path="/trash" component={TrashPlaceholder} />
-        <Route path="/search" component={SearchPlaceholder} />
-        <Route path="/doc/:id" render={() => <EntryPlaceholder kind="doc" />} />
-        <Route path="/connect" component={Connect} />
-        <Route path="/pair/app" component={Connect} />
-        <Route path="/pair" component={Connect} />
-        <Route path="/integrations" component={Integrations} />
-        <Route path="/profile" component={Profile} />
-        <Route path="/screenshare" component={ScreenShare} />
-        <PrivateRoute path="/admin" roles={[Role.Admin]} component={Admin} />
-        <Route component={NoMatch} />
-      </Switch>
-    </AppShell>
+    <PasscodeResetsProvider>
+      <AppShell>
+        <PasscodeResets />
+        <Switch>
+          <Route exact path="/" render={() => <DocumentsHost title="My files" />} />
+          <Route
+            path="/documents/:itemId?"
+            render={() => <DocumentsHost title="Documents" />}
+          />
+          <Route path="/folder/:id" render={() => <EntryPlaceholder kind="folder" />} />
+          <Route path="/filter/:filter" component={FilterPlaceholder} />
+          <Route path="/tags" component={TagsPlaceholder} />
+          <Route path="/trash" component={TrashPlaceholder} />
+          <Route path="/search" component={SearchPlaceholder} />
+          <Route path="/doc/:id" render={() => <EntryPlaceholder kind="doc" />} />
+          <Route path="/integrations" component={Integrations} />
+          <Route path="/profile" component={Profile} />
+          <Route path="/screenshare" component={ScreenShare} />
+          <PrivateRoute path="/admin" roles={[Role.Admin]} component={Admin} />
+          <Route component={NoMatch} />
+        </Switch>
+      </AppShell>
+    </PasscodeResetsProvider>
   );
 }
 

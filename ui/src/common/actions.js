@@ -13,7 +13,10 @@ export async function loginUser(dispatch, loginPayload) {
 
     return user;
   } catch (error) {
-    dispatch({ type: "LOGIN_ERROR", error: "Can't login: " + error.message});
+    const message = error && error.status
+      ? error.message
+      : "Couldn't reach the server. Check your connection and try again.";
+    dispatch({ type: "LOGIN_ERROR", error: message });
     return null;
   }
 }
