@@ -6,9 +6,7 @@ import pathlib
 import sys
 import time
 
-import httpx
-
-from lib import check, finish, logged_in
+from lib import check, finish, http_client, logged_in
 
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:4110").rstrip("/")
 USER = os.environ.get("RMF_USER", "demo")
@@ -35,7 +33,7 @@ def write_report():
 
 
 def api_client(username=USER, password=PASSWORD):
-    client = httpx.Client(base_url=BASE, timeout=20)
+    client = http_client(BASE, timeout=20)
     resp = client.post("/ui/api/login", json={"email": username, "password": password})
     resp.raise_for_status()
     return client
@@ -94,12 +92,22 @@ async def open_integrations(page):
     await page.get_by_role("menu", name="Account").get_by_role("menuitem", name="Integrations").click()
     await page.wait_for_url("**/integrations")
     await page.get_by_role("heading", name="Integrations", level=1).wait_for()
+    await page.get_by_text("Loading integrations…", exact=True).wait_for(state="detached")
 
 
 async def row(page, name):
     return page.locator("main").locator(
         "div[data-integration-id]"
     ).filter(has_text=name)
+
+
+async def wait_row_gone(page, name, timeout=10000):
+    try:
+        locator = await row(page, name)
+        await locator.wait_for(state="detached", timeout=timeout)
+        return True
+    except Exception:
+        return False
 
 
 async def add_provider(page, provider_label, name, fields, test_first=False, expect_fail=False):
@@ -171,11 +179,14 @@ async def main():
             dialog = page.get_by_role("dialog")
             await dialog.wait_for()
             await dialog.get_by_role("button", name="Save").click()
-            errs = await dialog.locator('[role="alert"]').all_inner_texts()
+            alerts = dialog.locator('[role="alert"]')
+            await alerts.first.wait_for()
+            errs = await alerts.all_inner_texts()
             empty_errors_ok = any("Name is required" in e for e in errs) and any("Address is required" in e for e in errs)
             await dialog.get_by_label("Name", exact=True).fill("Validation check")
             await dialog.get_by_label("Address", exact=True).fill("not-a-url")
             await dialog.get_by_role("button", name="Save").click()
+            await dialog.get_by_text("valid URL").wait_for()
             errs2 = await dialog.locator('[role="alert"]').all_inner_texts()
             url_error_ok = any("valid URL" in e for e in errs2)
             await page.keyboard.press("Escape")
@@ -384,16 +395,20 @@ async def main():
                     confirm = page.get_by_role("dialog", name="Remove integration?")
                     await confirm.wait_for()
                     await page.keyboard.press("Escape")
-                    confirm_gone = await confirm.count() == 0
+                    try:
+                        await confirm.wait_for(state="detached", timeout=10000)
+                        confirm_gone = True
+                    except Exception:
+                        confirm_gone = False
                     # Escape on confirm returns to edit dialog; close it
                     if await dlg.count() > 0:
                         await page.keyboard.press("Escape")
-                        await dlg.wait_for(state="detached")
+                        await dlg.wait_for(state="detached", timeout=10000)
                     check("rm.integrations", confirm_gone, "Escape did not close confirmation")
                     await remove_integration(page, edited)
                 else:
                     await remove_integration(page, edited)
-                gone = await (await row(page, edited)).count() == 0
+                gone = await wait_row_gone(page, edited)
                 await page.reload()
                 await page.wait_for_load_state("networkidle")
                 gone_reload = await (await row(page, edited)).count() == 0
@@ -473,11 +488,14 @@ async def main():
             profile_heading = await page.get_by_role("heading", name="Profile", level=1).inner_text()
             account_text = " ".join((await page.locator('main [class*="syncInfo"]').inner_text()).split())
             await page.get_by_role("button", name="Change password").click()
-            errs = await page.locator("main [role=alert]").all_inner_texts()
+            alerts = page.locator("main [role=alert]")
+            await alerts.first.wait_for()
+            errs = await alerts.all_inner_texts()
             await page.locator("#current-password").fill(PASSWORD)
             await page.locator("#new-password").fill("new-pass-1")
             await page.locator("#confirm-password").fill("new-pass-2")
             await page.get_by_role("button", name="Change password").click()
+            await page.get_by_text("Passwords do not match").wait_for()
             mismatch = await page.locator("main [role=alert]").all_inner_texts()
             await page.locator("#current-password").fill("wrong-current")
             await page.locator("#confirm-password").fill("new-pass-1")
@@ -544,11 +562,14 @@ async def main():
             dialog = page.get_by_role("dialog")
             await dialog.wait_for()
             await dialog.get_by_role("button", name="Save").click()
-            user_errs = await dialog.locator('[role="alert"]').all_inner_texts()
+            alerts = dialog.locator('[role="alert"]')
+            await alerts.first.wait_for()
+            user_errs = await alerts.all_inner_texts()
             await dialog.get_by_label("User ID", exact=True).fill(new_user)
             await dialog.get_by_label("Email", exact=True).fill("not-an-email")
             await dialog.get_by_label("Password", exact=True).fill("user-pass-1")
             await dialog.get_by_role("button", name="Save").click()
+            await dialog.get_by_text("Enter a valid email").wait_for()
             email_errs = await dialog.locator('[role="alert"]').all_inner_texts()
             await dialog.get_by_label("Email", exact=True).fill(new_email)
             await dialog.get_by_role("button", name="Save").click()
@@ -586,14 +607,18 @@ async def main():
             await page.wait_for_load_state("networkidle")
             user_row = page.locator(f'div[data-userid="{new_user}"]')
             edited_visible = f"{new_user}.edited@example.com" in (await user_row.inner_text())
-            with httpx.Client(base_url=BASE, timeout=20) as hc:
+            with http_client(BASE, timeout=20) as hc:
                 r = hc.post("/ui/api/login", json={"email": new_user, "password": "user-pass-2"})
                 edited_login_ok = r.status_code == 200
             await user_row.get_by_role("button", name="Delete").click()
             confirm = page.get_by_role("dialog", name="Delete user?")
             await confirm.wait_for()
             await page.keyboard.press("Escape")
-            esc_closed = await confirm.count() == 0
+            try:
+                await confirm.wait_for(state="detached", timeout=10000)
+                esc_closed = True
+            except Exception:
+                esc_closed = False
             await user_row.get_by_role("button", name="Delete").click()
             confirm = page.get_by_role("dialog", name="Delete user?")
             await confirm.wait_for()

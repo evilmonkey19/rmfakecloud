@@ -122,9 +122,14 @@ async def test_register_rules():
         await page.wait_for_load_state("networkidle")
         await page.get_by_role("button", name="Log in", exact=True).click()
         first_text = page.get_by_text(re.compile("no accounts yet", re.I))
+        try:
+            await first_text.wait_for()
+            first_visible = True
+        except Exception:
+            first_visible = False
         check(
             "rm.register",
-            await first_text.is_visible(),
+            first_visible,
             "first-user creation text missing when there are no users",
         )
 
@@ -397,9 +402,15 @@ async def test_passcode_resets():
             )
             await account_button.click()
             menu = page.get_by_role("menu", name="Account")
+            pending_item = menu.get_by_text("1 passcode reset request")
+            try:
+                await pending_item.wait_for()
+                pending_visible = True
+            except Exception:
+                pending_visible = False
             check(
                 "rm.passcode",
-                await menu.get_by_text("1 passcode reset request").is_visible(),
+                pending_visible,
                 "account menu does not show the pending reset",
             )
             await page.keyboard.press("Escape")
@@ -414,9 +425,14 @@ async def test_passcode_resets():
                 approved["status"] == 200 and json.loads(approved["body"]).get("Approved") is True,
                 f"approve result: {approved}",
             )
+            try:
+                await page.get_by_role("button", name="Account menu", exact=True).wait_for()
+                no_badge_after_approve = True
+            except Exception:
+                no_badge_after_approve = False
             check(
                 "rm.passcode",
-                await page.get_by_role("button", name="Account menu", exact=True).count() == 1,
+                no_badge_after_approve,
                 "account control still announces a reset after approval",
             )
             await cleanup(id1)
@@ -438,9 +454,14 @@ async def test_passcode_resets():
                 dismissed["status"] == 404,
                 f"dismiss result: {dismissed}",
             )
+            try:
+                await page.get_by_role("button", name="Account menu", exact=True).wait_for()
+                no_badge_after_dismiss = True
+            except Exception:
+                no_badge_after_dismiss = False
             check(
                 "rm.passcode",
-                await page.get_by_role("button", name="Account menu", exact=True).count() == 1,
+                no_badge_after_dismiss,
                 "account control still announces a reset after dismissal",
             )
         finally:

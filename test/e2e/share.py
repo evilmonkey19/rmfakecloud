@@ -9,9 +9,7 @@ import sys
 import time
 import uuid
 
-import httpx
-
-from lib import check, finish, logged_in
+from lib import check, context_args, finish, http_client, logged_in
 
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:4110").rstrip("/")
 REPORT_PATH = os.environ.get("RMF_REPORT")
@@ -56,11 +54,7 @@ def jwt_payload(token):
 
 
 async def open_tablet_page(browser):
-    context = await browser.new_context(
-        viewport={"width": 1280, "height": 733},
-        device_scale_factor=1.0,
-        ignore_https_errors=True,
-    )
+    context = await browser.new_context(**context_args(BASE))
     page = await context.new_page()
     await page.goto(BASE + "/robots.txt")
     return context, page
@@ -212,29 +206,28 @@ async def main():
     user = os.environ.get("RMF_USER", "demo")
     password = os.environ.get("RMF_PASSWORD", "demo")
 
-    ui_http = httpx.Client(base_url=BASE, timeout=15)
+    ui_http = http_client(BASE, timeout=15)
     login_res = ui_http.post("/ui/api/login", json={"email": user, "password": password})
     login_res.raise_for_status()
     code_res = ui_http.get("/ui/api/newcode")
     code_res.raise_for_status()
     code = code_res.json()
     device_id = "tablet-" + uuid.uuid4().hex[:10]
-    dev_res = httpx.post(
-        BASE + "/token/json/2/device/new",
-        json={"code": code, "deviceDesc": "paper tablet", "deviceID": device_id},
-        timeout=15,
-    )
-    dev_res.raise_for_status()
-    device_token = dev_res.text.strip()
-    user_res = httpx.post(
-        BASE + "/token/json/2/user/new",
-        headers={"Authorization": "Bearer " + device_token},
-        timeout=15,
-    )
-    user_res.raise_for_status()
-    tablet_token = user_res.text.strip()
-    tablet_http = httpx.Client(
-        base_url=BASE,
+    with http_client(BASE, timeout=15) as pairing_http:
+        dev_res = pairing_http.post(
+            "/token/json/2/device/new",
+            json={"code": code, "deviceDesc": "paper tablet", "deviceID": device_id},
+        )
+        dev_res.raise_for_status()
+        device_token = dev_res.text.strip()
+        user_res = pairing_http.post(
+            "/token/json/2/user/new",
+            headers={"Authorization": "Bearer " + device_token},
+        )
+        user_res.raise_for_status()
+        tablet_token = user_res.text.strip()
+    tablet_http = http_client(
+        BASE,
         headers={"Authorization": "Bearer " + tablet_token},
         timeout=15,
     )
