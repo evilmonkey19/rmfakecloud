@@ -78,7 +78,11 @@ async def main():
 
         # Esc closes the account menu
         await page.keyboard.press("Escape")
-        menu_gone = await menu.count() == 0
+        try:
+            await menu.wait_for(state="detached", timeout=10000)
+            menu_gone = True
+        except Exception:
+            menu_gone = False
         check("nav.account", menu_gone, "menu did not close on Escape")
 
         # navigate to an account destination and back
@@ -169,7 +173,12 @@ async def main():
         await dialog.wait_for()
         check("nav.account", await dialog.is_visible(), "folder dialog did not open")
         await page.keyboard.press("Escape")
-        check("nav.account", await page.get_by_role("dialog").count() == 0, "folder dialog did not close on Esc")
+        try:
+            await dialog.wait_for(state="detached", timeout=10000)
+            folder_closed = True
+        except Exception:
+            folder_closed = False
+        check("nav.account", folder_closed, "folder dialog did not close on Esc")
         check(
             "nav.account",
             await page.locator('input[aria-label="Import files"]').count() == 1,

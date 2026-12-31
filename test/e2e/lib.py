@@ -57,7 +57,25 @@ def failures():
     return list(_failures)
 
 
-def _context_args(base_url, viewport=None):
+def http_client(base_url=None, **kwargs):
+    """Build an httpx client, loading the client certificate from RMF_CERT/RMF_KEY."""
+    verify = kwargs.pop("verify", None)
+    if verify is None:
+        cert = os.environ.get("RMF_CERT")
+        key = os.environ.get("RMF_KEY")
+        if cert:
+            ctx = ssl.create_default_context()
+            ctx.load_cert_chain(certfile=cert, keyfile=key or None)
+            verify = ctx
+    if verify is not None:
+        kwargs["verify"] = verify
+    if base_url is not None:
+        kwargs["base_url"] = base_url.rstrip("/")
+    kwargs.setdefault("timeout", 20)
+    return httpx.Client(**kwargs)
+
+
+def context_args(base_url, viewport=None):
     args = {
         "viewport": viewport or {"width": 1280, "height": 733},
         "device_scale_factor": 1.0,
@@ -75,18 +93,6 @@ def _context_args(base_url, viewport=None):
             }
         ]
     return args
-
-
-
-
-def http_client(base_url):
-    """Return an httpx.Client that trusts RMF_CERT/RMF_KEY when set."""
-    ctx = ssl.create_default_context()
-    cert = os.environ.get("RMF_CERT")
-    key = os.environ.get("RMF_KEY")
-    if cert and key:
-        ctx.load_cert_chain(cert, key)
-    return httpx.Client(base_url=base_url.rstrip("/"), timeout=30.0, verify=ctx)
 
 
 class Session:
@@ -128,10 +134,9 @@ async def logged_in(base_url=None, do_login=True):
         )
     username = os.environ.get("RMF_USER", "demo")
     password = os.environ.get("RMF_PASSWORD", "demo")
-    context_args = _context_args(base_url)
     async with async_playwright() as pw:
         browser = await pw.chromium.launch()
-        context = await browser.new_context(**context_args)
+        context = await browser.new_context(**context_args(base_url))
         page = await context.new_page()
         page.set_default_timeout(10000)
         session = Session(page, context, browser, base_url)
@@ -151,7 +156,7 @@ async def browser_page(base_url, viewport=None, login=True):
     password = os.environ.get("RMF_PASSWORD", "demo")
     pw = await async_playwright().start()
     browser = await pw.chromium.launch()
-    context = await browser.new_context(**_context_args(base, viewport))
+    context = await browser.new_context(**context_args(base, viewport))
     page = await context.new_page()
     page.set_default_timeout(12000)
     if login:

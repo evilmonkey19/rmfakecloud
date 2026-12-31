@@ -265,7 +265,11 @@ async def main():
         menu_labels = ["Last opened", "Last modified", "Date created", "Alphabetical", "File size", "File type", "Ascending", "Descending", "Grid view", "List view"]
         menu_ok = all(label in menu_text for label in menu_labels)
         await page.keyboard.press("Escape")
-        esc_ok = await page.get_by_role("menu", name="Sort and view").count() == 0
+        try:
+            await page.get_by_role("menu", name="Sort and view").wait_for(state="detached", timeout=10000)
+            esc_ok = True
+        except Exception:
+            esc_ok = False
 
         fields = [
             ("Last opened", "opened", "desc"),
@@ -289,6 +293,7 @@ async def main():
         await page.wait_for_timeout(80)
         alpha_desc_ok = await doc_names(page) == expected_order(root_docs, "name", "desc")
         await page.reload()
+        await page.wait_for_load_state("networkidle")
         await page.locator('[data-testid="doc-grid"]').wait_for()
         remembered_sort_ok = (
             await page.get_by_role("button", name="Sort and view").inner_text() == "Alphabetical"
@@ -318,12 +323,14 @@ async def main():
             and await page.locator('[data-testid="file-list"] [data-type="folder"]').count() == len(root_folders)
         )
         await page.reload()
+        await page.wait_for_load_state("networkidle")
         await page.locator('[data-testid="file-list"]').wait_for()
         remembered_list_ok = await page.locator('[data-testid="doc-grid"]').count() == 0
         await open_sort_menu(page)
         await page.get_by_role("menuitemradio", name="Grid view", exact=True).click()
         await page.locator('[data-testid="doc-grid"]').wait_for()
         await page.reload()
+        await page.wait_for_load_state("networkidle")
         await page.locator('[data-testid="doc-grid"]').wait_for()
         remembered_grid_ok = await page.locator('[data-testid="file-list"]').count() == 0
         check(
