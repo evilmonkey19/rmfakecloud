@@ -115,7 +115,9 @@ func (d *backend10) UpdateDocument(uid, docID, name, parent string) (err error) 
 	if err != nil {
 		return err
 	}
-	metadata.VissibleName = name
+	if name != "" {
+		metadata.VissibleName = name
+	}
 	metadata.Parent = parent
 	metadata.Version++
 
@@ -136,6 +138,39 @@ func (d *backend10) UpdateDocument(uid, docID, name, parent string) (err error) 
 	return nil
 
 }
+func (d *backend10) MoveDocuments(uid string, ids []string, parent string) (err error) {
+	for _, id := range ids {
+		if err = d.UpdateDocument(uid, id, "", parent); err != nil && err.Error() == "empty name" {
+			err = nil
+		}
+	}
+	return err
+}
+
+func (d *backend10) SetDocumentsPinned(uid string, ids []string, pinned bool) (err error) {
+	for _, id := range ids {
+		metadata, err := d.documentHandler.GetMetadata(uid, id)
+		if err != nil {
+			return err
+		}
+		metadata.Bookmarked = pinned
+		metadata.Version++
+		metadata.ModifiedClient = time.Now().UTC().Format(time.RFC3339Nano)
+		if err = d.documentHandler.UpdateMetadata(uid, metadata); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (d *backend10) UpdateDocumentTags(uid string, ids []string, add, remove []string) (err error) {
+	return errors.New("tags are not supported for this sync version")
+}
+
+func (d *backend10) DuplicateDocuments(uid string, ids []string) ([]string, error) {
+	return nil, errors.New("duplicate is not supported for this sync version")
+}
+
 func (d *backend10) DeleteDocument(uid, docID string) (err error) {
 	err = d.documentHandler.RemoveDocument(uid, docID)
 	if err != nil {

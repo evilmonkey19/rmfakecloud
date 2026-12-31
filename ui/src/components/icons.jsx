@@ -2,7 +2,7 @@ const baseProps = {
   viewBox: "0 0 24 24",
   fill: "none",
   stroke: "currentColor",
-  strokeWidth: 1.8,
+  strokeWidth: 1.75,
   strokeLinecap: "round",
   strokeLinejoin: "round",
   "aria-hidden": "true",
@@ -56,7 +56,7 @@ export function EbookIcon(props) {
 export function FavoriteIcon(props) {
   return (
     <Svg {...props}>
-      <path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.8l5.9-.9z" />
+      <path d="M12 1.8l3.05 6.1 7 .98-5.02 4.87 1.19 6.95L12 17.4l-6.22 3.3 1.19-6.95L1.95 8.88l7-.98z" />
     </Svg>
   );
 }
@@ -64,8 +64,8 @@ export function FavoriteIcon(props) {
 export function TagIcon(props) {
   return (
     <Svg {...props}>
-      <path d="M3.5 11.2V4.5a1 1 0 0 1 1-1h6.7a1 1 0 0 1 .7.3l8.1 8.1a1 1 0 0 1 0 1.4l-6.7 6.7a1 1 0 0 1-1.4 0l-8.1-8.1a1 1 0 0 1-.3-.7z" />
-      <circle cx="7.8" cy="7.8" r="1.2" />
+      <path d="M2.5 10.5V4.2A1.7 1.7 0 0 1 4.2 2.5h6.3c.45 0 .88.18 1.2.5l8.8 8.8a1.7 1.7 0 0 1 0 2.4l-6.6 6.6a1.7 1.7 0 0 1-2.4 0l-8.8-8.8a1.7 1.7 0 0 1-.5-1.2z" />
+      <circle cx="7.2" cy="7.2" r="1.3" />
     </Svg>
   );
 }
@@ -73,10 +73,10 @@ export function TagIcon(props) {
 export function TrashIcon(props) {
   return (
     <Svg {...props}>
-      <path d="M3 7h18" />
-      <path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
-      <path d="M6 7l.8 12a1.5 1.5 0 0 0 1.5 1.4h7.4a1.5 1.5 0 0 0 1.5-1.4L18 7" />
-      <path d="M10 11v5M14 11v5" />
+      <path d="M2.5 6.3h19" />
+      <path d="M8.8 6.3V4.1A1.4 1.4 0 0 1 10.2 2.7h3.6a1.4 1.4 0 0 1 1.4 1.4v2.2" />
+      <path d="M5 6.3l.95 13.2a1.9 1.9 0 0 0 1.9 1.75h7.4a1.9 1.9 0 0 0 1.9-1.75L19 6.3" />
+      <path d="M9.2 10.4v6.2M12 10.4v6.2M14.8 10.4v6.2" />
     </Svg>
   );
 }
@@ -161,8 +161,8 @@ export function FolderFilledIcon(props) {
 
 export function StarFilledIcon(props) {
   return (
-    <Svg {...props} fill="currentColor" stroke="none">
-      <path d="M12 2.6l2.78 5.63 6.22.9-4.5 4.39 1.06 6.2L12 16.8l-5.56 2.92 1.06-6.2L3 9.13l6.22-.9L12 2.6z" />
+    <Svg {...props} fill="currentColor" stroke="currentColor" strokeWidth="1">
+      <path d="M12 1.8l3.05 6.1 7 .98-5.02 4.87 1.19 6.95L12 17.4l-6.22 3.3 1.19-6.95L1.95 8.88l7-.98z" />
     </Svg>
   );
 }
@@ -187,6 +187,63 @@ export function CheckIcon(props) {
   return (
     <Svg {...props}>
       <path d="M5 12.5l4.5 4.5L19 7.5" />
+    </Svg>
+  );
+}
+
+export function EditIcon(props) {
+  return (
+    <Svg {...props}>
+      <path d="M2.8 21.2l1.1-4.7L16.4 3.9a2.2 2.2 0 0 1 3.1 0l.6.6a2.2 2.2 0 0 1 0 3.1L7.5 20.1l-4.7 1.1z" />
+      <path d="M14.7 5.6l3.7 3.7" />
+      <path d="M3.9 16.5l3.6 3.6" />
+    </Svg>
+  );
+}
+
+export function MoveIcon(props) {
+  return (
+    <Svg {...props}>
+      <rect x="2.5" y="2.5" width="19" height="19" rx="2" />
+      <path d="M7.5 12h8.5" />
+      <path d="M12.5 8.5L16 12l-3.5 3.5" />
+    </Svg>
+  );
+}
+
+export function DuplicateIcon(props) {
+  return (
+    <Svg {...props}>
+      <rect x="8" y="8" width="13.5" height="13.5" rx="1.6" />
+      <path d="M5.2 16H3.9A1.4 1.4 0 0 1 2.5 14.6V4A1.5 1.5 0 0 1 4 2.5h10.6A1.4 1.4 0 0 1 16 3.9v1.3" />
+    </Svg>
+  );
+}
+
+export function ExportIcon(props) {
+  return (
+    <Svg {...props}>
+      <path d="M12 15.2V2.8" />
+      <path d="M7.3 7.5L12 2.8l4.7 4.7" />
+      <path d="M2.3 13.4v4.8A2.4 2.4 0 0 0 4.7 20.6h14.6a2.4 2.4 0 0 0 2.4-2.4v-4.8" />
+    </Svg>
+  );
+}
+
+export function MoreIcon(props) {
+  return (
+    <Svg {...props} strokeWidth="2.4">
+      <circle cx="5" cy="12" r="0.6" fill="currentColor" />
+      <circle cx="12" cy="12" r="0.6" fill="currentColor" />
+      <circle cx="19" cy="12" r="0.6" fill="currentColor" />
+    </Svg>
+  );
+}
+
+export function ChevronRightIcon(props) {
+  return (
+    <Svg {...props}>
+      <path d="M9 5l7 7-7 7" />
     </Svg>
   );
 }
