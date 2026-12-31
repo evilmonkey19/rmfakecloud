@@ -140,6 +140,17 @@ func syncKnownMetadata(doc *models.HashDoc, obj map[string]json.RawMessage) {
 	}
 }
 
+func writeDocIndex(ls *LocalBlobStorage, doc *models.HashDoc) error {
+	if err := doc.Rehash(); err != nil {
+		return err
+	}
+	indexReader, err := doc.IndexReader()
+	if err != nil {
+		return err
+	}
+	return ls.Write(doc.Hash, indexReader)
+}
+
 // mutateMetadata updates the raw .metadata JSON so unknown fields are kept.
 func mutateMetadata(ls *LocalBlobStorage, doc *models.HashDoc, mutate func(obj map[string]json.RawMessage)) error {
 	entry := metadataEntry(doc)
@@ -173,7 +184,7 @@ func mutateMetadata(ls *LocalBlobStorage, doc *models.HashDoc, mutate func(obj m
 	entry.Hash = hash
 	entry.Size = size
 	syncKnownMetadata(doc, obj)
-	return doc.Rehash()
+	return writeDocIndex(ls, doc)
 }
 
 func documentSize(doc *models.HashDoc) int64 {
@@ -391,7 +402,7 @@ func updateContentTags(ls *LocalBlobStorage, doc *models.HashDoc, add, remove []
 	}
 	entry.Hash = hash
 	entry.Size = size
-	return doc.Rehash()
+	return writeDocIndex(ls, doc)
 }
 
 // UpdateBlobDocumentTags adds and/or removes tags on many items in one tree update.

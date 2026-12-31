@@ -2,6 +2,7 @@
 package rmrender
 
 import (
+	"encoding/base64"
 	"fmt"
 	"html"
 	"math"
@@ -23,6 +24,11 @@ type Options struct {
 	// FontBaseURL is where the self-hosted fonts are served. Empty uses
 	// "/fonts/".
 	FontBaseURL string
+	// EmbedFonts writes the font files into the SVG so exported files work
+	// without the web UI's /fonts route.
+	EmbedFonts bool
+	// Scale is used by RenderPNG. Zero means 1.
+	Scale float64
 }
 
 type svgBuilder struct {
@@ -345,12 +351,26 @@ func finishSVG(b *svgBuilder, opts Options) ([]byte, error) {
 	if base == "" {
 		base = "/fonts/"
 	}
+	sansURL := base + "inter.ttf"
+	italicURL := base + "inter-italic.ttf"
+	serifURL := base + "playfair-display.ttf"
+	if opts.EmbedFonts {
+		if b, err := FontFile("inter.ttf"); err == nil {
+			sansURL = "data:font/ttf;base64," + base64.StdEncoding.EncodeToString(b)
+		}
+		if b, err := FontFile("inter-italic.ttf"); err == nil {
+			italicURL = "data:font/ttf;base64," + base64.StdEncoding.EncodeToString(b)
+		}
+		if b, err := FontFile("playfair-display.ttf"); err == nil {
+			serifURL = "data:font/ttf;base64," + base64.StdEncoding.EncodeToString(b)
+		}
+	}
 	var out strings.Builder
 	fmt.Fprintf(&out, `<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" role="img" aria-label="Page" style="text-rendering:geometricPrecision">`, PageWidth, height, PageWidth, height)
 	out.WriteString(`<style>`)
-	fmt.Fprintf(&out, `@font-face{font-family:'RM Sans';src:url('%sinter.ttf') format('truetype');font-weight:100 900;font-style:normal}`+"\n", base)
-	fmt.Fprintf(&out, `@font-face{font-family:'RM Sans';src:url('%sinter-italic.ttf') format('truetype');font-weight:100 900;font-style:italic}`+"\n", base)
-	fmt.Fprintf(&out, `@font-face{font-family:'RM Serif';src:url('%splayfair-display.ttf') format('truetype');font-weight:400;font-style:normal}`+"\n", base)
+	fmt.Fprintf(&out, `@font-face{font-family:'RM Sans';src:url('%s') format('truetype');font-weight:100 900;font-style:normal}`+"\n", sansURL)
+	fmt.Fprintf(&out, `@font-face{font-family:'RM Sans';src:url('%s') format('truetype');font-weight:100 900;font-style:italic}`+"\n", italicURL)
+	fmt.Fprintf(&out, `@font-face{font-family:'RM Serif';src:url('%s') format('truetype');font-weight:400;font-style:normal}`+"\n", serifURL)
 	out.WriteString(`</style>`)
 	if !opts.Transparent {
 		fmt.Fprintf(&out, `<rect x="0" y="0" width="%d" height="%d" fill="#ffffff"/>`, PageWidth, height)

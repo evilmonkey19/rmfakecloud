@@ -115,6 +115,7 @@ type ReactAppWrapper struct {
 	mqtt          mqttBridge
 	library       *libraryBuilder
 	search        *search.Manager
+	exportJobs    *exportJobs
 }
 
 // hack for serving index.html on /
@@ -162,6 +163,7 @@ func New(cfg *config.Config,
 	}
 	staticWrapper.library = newLibraryBuilder(staticWrapper.readBlob)
 	staticWrapper.search = search.NewManager(3, 64, 16<<20, search.DefaultTimeLimit)
+	staticWrapper.exportJobs = newExportJobs()
 	return &staticWrapper
 }
 

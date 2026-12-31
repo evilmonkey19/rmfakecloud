@@ -15,6 +15,7 @@ import UndoToast from "../components/UndoToast";
 import MoveDialog from "../components/MoveDialog";
 import RenameDialog from "../components/RenameDialog";
 import TagDialog from "../components/TagDialog";
+import ExportDialog from "../components/ExportDialog";
 import { useLibrary } from "./store";
 
 const OrganizeContext = createContext(null);
@@ -28,6 +29,7 @@ export function OrganizeProvider({ children }) {
   const [moveIds, setMoveIds] = useState(null);
   const [renameId, setRenameId] = useState(null);
   const [tagIds, setTagIds] = useState(null);
+  const [exportEntry, setExportEntry] = useState(null);
 
   const [draggingIds, setDraggingIds] = useState([]);
   const [dropOverId, setDropOverId] = useState(null);
@@ -225,6 +227,7 @@ export function OrganizeProvider({ children }) {
   const openRename = useCallback((id) => setRenameId(id), []);
   const openMove = useCallback((ids) => setMoveIds(ids), []);
   const openTag = useCallback((ids) => setTagIds(ids), []);
+  const openExport = useCallback((entry) => setExportEntry(entry), []);
 
   const beginDrag = useCallback(
     (ids) => {
@@ -292,6 +295,7 @@ export function OrganizeProvider({ children }) {
       openRename,
       openMove,
       openTag,
+      openExport,
       moveItems,
       trashItems,
       toggleFavorite,
@@ -312,6 +316,7 @@ export function OrganizeProvider({ children }) {
       openRename,
       openMove,
       openTag,
+      openExport,
       moveItems,
       trashItems,
       toggleFavorite,
@@ -356,6 +361,14 @@ export function OrganizeProvider({ children }) {
           ids={tagIds}
           onClose={() => setTagIds(null)}
           onSubmit={tagItems}
+        />
+      ) : null}
+      {exportEntry ? (
+        <ExportDialog
+          key={exportEntry.id}
+          open
+          entry={exportEntry}
+          onClose={() => setExportEntry(null)}
         />
       ) : null}
     </OrganizeContext.Provider>

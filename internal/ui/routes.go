@@ -105,6 +105,11 @@ func (app *ReactAppWrapper) RegisterRoutes(router *gin.Engine) {
 	auth.PUT("documents/:docid/pages/:pageid/tags", app.setPageTags)
 	auth.PUT("tags/:name", app.renameTag)
 	auth.DELETE("tags/:name", app.deleteTag)
+	auth.GET("documents/:docid/export", app.getDocumentExport)
+	auth.POST("documents/:docid/export/jobs", app.startExportJob)
+	auth.GET("export/jobs/:jobid", app.getExportJob)
+	auth.GET("export/jobs/:jobid/file", app.getExportJobFile)
+	auth.DELETE("export/jobs/:jobid", app.cancelExportJob)
 
 	// integrations
 	auth.GET("integrations", app.listIntegrations)

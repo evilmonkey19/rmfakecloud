@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { toast } from "react-toastify";
 
 import { useLibrary } from "../library/store";
 import { useOrganize } from "../library/organize";
 import {
   DuplicateIcon,
   EditIcon,
+  DownloadIcon,
   ExportIcon,
   FavoriteIcon,
   MoveIcon,
@@ -14,6 +16,7 @@ import {
 } from "./icons";
 import organizeStyles from "./Organize.module.scss";
 import styles from "./ContextMenu.module.scss";
+import { downloadOriginalFile, downloadRmDocFile } from "../services/export.service";
 
 export default function ContextMenu({ position, x, y, items, onClose, label }) {
   const library = useLibrary();
@@ -39,6 +42,11 @@ export default function ContextMenu({ position, x, y, items, onClose, label }) {
     const single = count === 1;
     const allPinned =
       selectedItems.length > 0 && selectedItems.every((entry) => entry.pinned);
+    const target = single ? selectedItems[0] : null;
+    const isDoc = Boolean(target && target.type !== "folder");
+    const canOriginal = Boolean(
+      target && (target.type === "pdf" || target.type === "epub")
+    );
     return [
       {
         key: "favorite",
@@ -79,9 +87,40 @@ export default function ContextMenu({ position, x, y, items, onClose, label }) {
         key: "export",
         label: "Export",
         icon: <ExportIcon width={18} height={18} />,
-        disabled: true,
-        title: "Export is not available yet",
+        disabled: !isDoc,
+        title: !isDoc ? "Select one document to export" : undefined,
+        onClick: () => organize.openExport(target),
       },
+      ...(canOriginal
+        ? [
+            {
+              key: "original",
+              label: "Download original",
+              icon: <DownloadIcon width={18} height={18} />,
+              onClick: () => {
+                downloadOriginalFile(target).catch((error) => {
+                  toast.error(
+                    error.message || "Could not download the original file"
+                  );
+                });
+              },
+            },
+          ]
+        : []),
+      ...(isDoc
+        ? [
+            {
+              key: "rmdoc",
+              label: "Download .rmdoc",
+              icon: <DownloadIcon width={18} height={18} />,
+              onClick: () => {
+                downloadRmDocFile(target).catch((error) => {
+                  toast.error(error.message || "Could not download the .rmdoc");
+                });
+              },
+            },
+          ]
+        : []),
       {
         key: "trash",
         label: "Move to trash",
@@ -157,8 +196,14 @@ export default function ContextMenu({ position, x, y, items, onClose, label }) {
     document.addEventListener("mousedown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
     window.addEventListener("resize", onViewportChange);
-    window.addEventListener("scroll", onViewportChange, true);
+    // Selecting an item opens the selection bar, which changes the page
+    // layout and can emit a scroll event right after the menu mounts. Arm the
+    // close-on-scroll listener once that layout shift has settled.
+    const scrollArm = window.setTimeout(() => {
+      window.addEventListener("scroll", onViewportChange, true);
+    }, 180);
     return () => {
+      window.clearTimeout(scrollArm);
       document.removeEventListener("mousedown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("resize", onViewportChange);

@@ -325,11 +325,24 @@ func (app *ReactAppWrapper) getDocument(c *gin.Context) {
 
 	defer reader.Close()
 
-	if exportType == "rmdoc" {
-		c.Header("Content-Disposition", fmt.Sprintf("attachment; filename=\"%s.rmdoc\"", docid))
+	name := docid
+	if app.blobHandler != nil {
+		if tree, treeErr := app.blobHandler.GetCachedTree(uid); treeErr == nil {
+			if d, findErr := tree.FindDoc(docid); findErr == nil {
+				if n := strings.TrimSpace(d.MetadataFile.DocumentName); n != "" {
+					name = n
+				}
+			}
+		}
 	}
-
-	c.DataFromReader(http.StatusOK, -1, "application/octet-stream", reader, nil)
+	ext := "pdf"
+	contentType := "application/pdf"
+	if exportType == "rmdoc" {
+		ext = "rmdoc"
+		contentType = "application/zip"
+	}
+	c.Header("Content-Disposition", exportContentDisposition(exportFilename(name, ext)))
+	c.DataFromReader(http.StatusOK, -1, contentType, reader, nil)
 }
 
 func (app *ReactAppWrapper) getDocumentMetadata(c *gin.Context) {

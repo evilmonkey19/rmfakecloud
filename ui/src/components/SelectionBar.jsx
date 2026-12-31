@@ -38,6 +38,7 @@ export default function SelectionBar() {
   if (!count) return null;
   const allPinned = items.length > 0 && items.every((entry) => entry.pinned);
   const single = count === 1;
+  const singleDoc = single && items[0] && items[0].type !== "folder";
   const favoriteLabel = allPinned ? "Remove from Favorites" : "Favorite";
 
   return (
@@ -87,8 +88,9 @@ export default function SelectionBar() {
         <BarAction
           label="Export"
           icon={<ExportIcon width={24} height={24} />}
-          disabled
-          title="Export is not available yet"
+          disabled={!singleDoc}
+          title={!singleDoc ? "Select one document to export" : undefined}
+          onClick={() => singleDoc && organize.openExport(items[0])}
         />
         <span className={styles.actionDivider} aria-hidden="true" />
         <BarAction

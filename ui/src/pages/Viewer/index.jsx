@@ -15,6 +15,7 @@ import apiService from "../../services/api.service";
 import {
   BackChevronIcon,
   CloseIcon,
+  ExportIcon,
   PageOverviewIcon,
   SelectionToolIcon,
   TableOfContentsIcon,
@@ -26,6 +27,7 @@ import {
   ChevronRightIcon,
   ChevronUpIcon,
 } from "../../components/icons";
+import ExportDialog from "../../components/ExportDialog";
 import styles from "./Viewer.module.scss";
 
 const API = "/ui/api";
@@ -541,6 +543,7 @@ export default function ViewerPage() {
   const [searchIndex, setSearchIndex] = useState(0);
   const [svgSearchMarks, setSvgSearchMarks] = useState([]);
   const [quickBusy, setQuickBusy] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
 
   const scrollerRef = useRef(null);
   const sheetRef = useRef(null);
@@ -578,6 +581,7 @@ export default function ViewerPage() {
   // Fetch the document metadata (page list, last opened page, payload kind).
   useEffect(() => {
     let cancelled = false;
+    setExportOpen(false);
     setDoc({
       status: "loading",
       fileType: "",
@@ -1547,6 +1551,16 @@ export default function ViewerPage() {
               <ViewerSettingsIcon size={24} />
             </button>
           )}
+          <button
+            type="button"
+            className={styles.toolButton}
+            aria-label="Export"
+            title="Export"
+            disabled={doc.status !== "ready"}
+            onClick={() => setExportOpen(true)}
+          >
+            <ExportIcon size={24} />
+          </button>
         </div>
       </header>
 
@@ -1932,6 +1946,26 @@ export default function ViewerPage() {
             />
           </div>
         </aside>
+      )}
+
+      {exportOpen && doc.status === "ready" && (
+        <ExportDialog
+          open
+          entry={{
+            ...(doc.entry || {}),
+            id: id,
+            name: doc.entry?.name || "Document",
+            type:
+              doc.entry?.type ||
+              (doc.fileType === "notebook" ? "notebook" : doc.fileType),
+            pageCount: totalPages || doc.entry?.pageCount || 0,
+          }}
+          page={
+            doc.fileType === "notebook" || viewerKind === "pdf" ? pageNumber : 0
+          }
+          pageCount={totalPages || doc.entry?.pageCount || 0}
+          onClose={() => setExportOpen(false)}
+        />
       )}
     </div>
   );

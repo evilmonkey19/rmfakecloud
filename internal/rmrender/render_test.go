@@ -1,6 +1,7 @@
 package rmrender
 
 import (
+	"image/png"
 	"math"
 	"os"
 	"path/filepath"
@@ -276,5 +277,30 @@ func TestItalicColonLowered(t *testing.T) {
 	}
 	if !strings.Contains(svg, `dy="-3.7">00</tspan>`) {
 		t.Errorf("baseline should be restored after colon: %s", svg)
+	}
+}
+
+func TestRenderPNGAndGraphics(t *testing.T) {
+	data := refFixture(t, "Normal_AB.rm")
+	g, err := Extract(data, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(g.Texts) == 0 || g.Height < PageHeight {
+		t.Fatalf("graphics missing text: %+v", g)
+	}
+	pngBytes, err := RenderPNG(data, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(string(pngBytes), "\x89PNG\r\n\x1a\n") {
+		t.Fatal("not a PNG")
+	}
+	cfg, err := png.DecodeConfig(strings.NewReader(string(pngBytes)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Width != PageWidth || cfg.Height < PageHeight {
+		t.Fatalf("unexpected size %dx%d", cfg.Width, cfg.Height)
 	}
 }
