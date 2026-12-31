@@ -20,9 +20,9 @@ import {
   EntryPlaceholder,
   SearchPlaceholder,
   TagsPlaceholder,
-  TrashPlaceholder,
 } from "./pages/Placeholder";
 import LibraryPage from "./pages/Library";
+import TrashPage from "./pages/Trash";
 import { LibraryProvider } from "./library/store";
 import { ImportProvider } from "./library/import";
 import { OrganizeProvider } from "./library/organize";
@@ -76,7 +76,7 @@ function ShellRoutes() {
                 <Route path="/folder/:id" render={() => <LibraryPage mode="folder" />} />
                 <Route path="/filter/:filter" render={() => <LibraryPage mode="filter" />} />
                 <Route path="/tags" component={TagsPlaceholder} />
-                <Route path="/trash" component={TrashPlaceholder} />
+                <Route path="/trash" component={TrashPage} />
                 <Route path="/search" component={SearchPlaceholder} />
                 <Route path="/doc/:id" render={() => <EntryPlaceholder kind="doc" />} />
                 <Route path="/connect" component={Connect} />

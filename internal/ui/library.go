@@ -367,6 +367,39 @@ func (b *libraryBuilder) build(uid string, tree *models.HashTree) *libraryRespon
 			ThumbnailVersion: thumbVersion,
 		})
 	}
+	// Content of a trashed folder keeps the folder as its parent, so mark
+	// descendants as trashed too and keep them out of every other view.
+	byID := make(map[string]*libraryEntry, len(entries))
+	for i := range entries {
+		byID[entries[i].ID] = &entries[i]
+	}
+	var ancestorTrashed func(parent string, seen map[string]bool) bool
+	ancestorTrashed = func(parent string, seen map[string]bool) bool {
+		if parent == "" {
+			return false
+		}
+		if parent == "trash" {
+			return true
+		}
+		if seen[parent] {
+			return false
+		}
+		seen[parent] = true
+		entry, ok := byID[parent]
+		if !ok {
+			return false
+		}
+		if entry.Trashed {
+			return true
+		}
+		return ancestorTrashed(entry.Parent, seen)
+	}
+	for i := range entries {
+		if entries[i].Trashed {
+			continue
+		}
+		entries[i].Trashed = ancestorTrashed(entries[i].Parent, map[string]bool{})
+	}
 	sort.Slice(entries, func(i, j int) bool {
 		if entries[i].Name != entries[j].Name {
 			return strings.ToLower(entries[i].Name) < strings.ToLower(entries[j].Name)

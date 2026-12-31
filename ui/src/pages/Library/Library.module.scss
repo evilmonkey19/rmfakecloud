@@ -169,6 +169,24 @@
   margin-right: 30px;
 }
 
+.sortWrapTrash {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.sortEyebrow {
+  padding-right: 10px;
+  font-size: 12px;
+  line-height: 1.2;
+  color: #585756;
+}
+
+.sortWrapTrash .sortButton {
+  font-weight: var(--weight-medium);
+}
+
 .sortButton {
   display: inline-flex;
   align-items: center;
@@ -295,6 +313,39 @@
   column-gap: 15px;
   row-gap: 24px;
   align-items: start;
+}
+
+.itemWithMenu {
+  position: relative;
+  min-width: 0;
+}
+
+.itemMenuSlot {
+  position: absolute;
+  z-index: 6;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.itemWithMenu:hover .itemMenuSlot,
+.itemWithMenu:focus-within .itemMenuSlot {
+  opacity: 1;
+}
+
+.folderMenuSlot {
+  top: 2px;
+  right: 4px;
+}
+
+.cardMenuSlot {
+  top: 6px;
+  right: 6px;
+}
+
+.listMenuSlot {
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
 }
 
 .folderTileDrop {
@@ -604,6 +655,18 @@
 }
 
 @media (max-width: 700px) {
+  .itemMenuSlot {
+    opacity: 1;
+  }
+
+  .folderTile {
+    padding-right: 38px;
+  }
+
+  .listRow {
+    padding-right: 44px;
+  }
+
   .header {
     align-items: flex-start;
     gap: 12px;

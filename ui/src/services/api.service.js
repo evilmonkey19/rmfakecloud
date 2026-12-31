@@ -159,8 +159,26 @@ class ApiServices {
   }
 
   deleteDocument(id) {
-    return fetch(`${constants.ROOT_URL}/documents/${id}`, {
+    return fetch(`${constants.ROOT_URL}/documents/${encodeURIComponent(id)}`, {
       method: "DELETE",
+      headers: this.header(),
+    }).then((r) => handleError(r));
+  }
+  trashDocument(id) {
+    return fetch(`${constants.ROOT_URL}/documents/${encodeURIComponent(id)}/trash`, {
+      method: "POST",
+      headers: this.header(),
+    }).then((r) => handleError(r));
+  }
+  restoreDocument(id) {
+    return fetch(`${constants.ROOT_URL}/documents/${encodeURIComponent(id)}/restore`, {
+      method: "POST",
+      headers: this.header(),
+    }).then((r) => handleError(r));
+  }
+  emptyTrash() {
+    return fetch(`${constants.ROOT_URL}/trash/empty`, {
+      method: "POST",
       headers: this.header(),
     }).then((r) => handleError(r));
   }

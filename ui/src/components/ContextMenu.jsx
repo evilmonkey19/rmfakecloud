@@ -26,6 +26,10 @@ export default function ContextMenu({ position, onClose }) {
   );
   const count = items.length || selectedIds.length;
   const single = count === 1;
+  const menuLabel =
+    single && items[0]
+      ? `Item actions: Options for ${items[0].name}`
+      : "Item actions";
   const allPinned = items.length > 0 && items.every((entry) => entry.pinned);
 
   useLayoutEffect(() => {
@@ -153,7 +157,7 @@ export default function ContextMenu({ position, onClose }) {
       ref={menuRef}
       className={styles.contextMenu}
       role="menu"
-      aria-label="Item actions"
+      aria-label={menuLabel}
       style={{ left: coords.left, top: coords.top }}
       onContextMenu={(event) => event.preventDefault()}
     >

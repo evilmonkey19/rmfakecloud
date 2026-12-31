@@ -29,10 +29,6 @@ export function TagsPlaceholder() {
   return <Placeholder title="Tags" />;
 }
 
-export function TrashPlaceholder() {
-  return <Placeholder title="Trash" />;
-}
-
 export function SearchPlaceholder() {
   return <Placeholder title="Search" />;
 }

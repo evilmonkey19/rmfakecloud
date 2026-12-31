@@ -139,6 +139,18 @@ func (b *backend15) DeleteDocument(uid, docID string) (err error) {
 	return nil
 }
 
+func (b *backend15) TrashDocument(uid, docID string) (err error) {
+	return b.blobHandler.TrashBlobDocument(uid, docID)
+}
+
+func (b *backend15) RestoreDocument(uid, docID string) (err error) {
+	return b.blobHandler.RestoreBlobDocument(uid, docID)
+}
+
+func (b *backend15) EmptyTrash(uid string) (err error) {
+	return b.blobHandler.EmptyBlobTrash(uid)
+}
+
 func (b *backend15) Sync(uid string) {
 	b.h.NotifySync(uid, uuid.NewString())
 }

@@ -185,3 +185,47 @@ func (d *backend10) DeleteDocument(uid, docID string) (err error) {
 	d.hub.Notify(uid, webDevice, ntf, messages.DocDeletedEvent)
 	return nil
 }
+
+func (d *backend10) updateParent(uid, docID, parent string) error {
+	metadata, err := d.documentHandler.GetMetadata(uid, docID)
+	if err != nil {
+		return err
+	}
+	metadata.Parent = parent
+	metadata.Version++
+	if err = d.documentHandler.UpdateMetadata(uid, metadata); err != nil {
+		return err
+	}
+	ntf := hub.DocumentNotification{
+		ID:      docID,
+		Type:    metadata.Type,
+		Version: metadata.Version,
+		Parent:  parent,
+		Name:    metadata.VissibleName,
+	}
+	d.hub.Notify(uid, webDevice, ntf, messages.DocAddedEvent)
+	return nil
+}
+
+func (d *backend10) TrashDocument(uid, docID string) (err error) {
+	return d.updateParent(uid, docID, "trash")
+}
+
+func (d *backend10) RestoreDocument(uid, docID string) (err error) {
+	return d.updateParent(uid, docID, "")
+}
+
+func (d *backend10) EmptyTrash(uid string) (err error) {
+	docs, err := d.documentHandler.GetAllMetadata(uid)
+	if err != nil {
+		return err
+	}
+	for _, doc := range docs {
+		if doc.Parent == "trash" {
+			if err := d.DeleteDocument(uid, doc.ID); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}

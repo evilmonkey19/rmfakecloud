@@ -13,6 +13,7 @@ import ContextMenu from "../../components/ContextMenu";
 import { SORT_OPTIONS, useLibrary } from "../../library/store";
 import { useOrganize } from "../../library/organize";
 import { DropOverlay, useImport } from "../../library/import";
+import ItemMenu from "../../components/ItemMenu";
 import Thumbnail from "./Thumbnail";
 import styles from "./Library.module.scss";
 
@@ -45,7 +46,7 @@ const FILTERS = {
 
 const TYPE_ORDER = { folder: 0, notebook: 1, pdf: 2, epub: 3 };
 
-function compareEntries(a, b, sort) {
+export function compareEntries(a, b, sort) {
   const nameCompare = () =>
     a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) ||
     a.id.localeCompare(b.id);
@@ -81,7 +82,7 @@ function isTrashed(entry) {
   return Boolean(entry.trashed) || entry.parent === "trash";
 }
 
-function metaText(entry) {
+export function metaText(entry) {
   if (entry.type === "notebook") {
     const count = entry.pageCount || 0;
     return `${count} ${count === 1 ? "page" : "pages"}`;
@@ -97,6 +98,22 @@ function metaText(entry) {
     return `${Math.min(100, Math.max(0, read))}% Read`;
   }
   return "";
+}
+
+function menuItemsFor(entry, { trashMode, actions }) {
+  if (trashMode) {
+    return [
+      { label: "Restore", onSelect: () => actions?.onRestore?.(entry) },
+      {
+        label: "Delete permanently",
+        danger: true,
+        onSelect: () => actions?.onDelete?.(entry),
+      },
+    ];
+  }
+  return [
+    { label: "Move to trash", onSelect: () => actions?.onTrash?.(entry) },
+  ];
 }
 
 function ItemCheckbox({ entry, selected, onToggle }) {
@@ -136,8 +153,10 @@ function MoreButton({ entry, onMore, className = "" }) {
   );
 }
 
-function FolderTile({
+export function FolderTile({
   entry,
+  trashMode = false,
+  actions,
   selected,
   onToggle,
   onItemClick,
@@ -148,6 +167,34 @@ function FolderTile({
   organize,
 }) {
   const importState = useImport();
+  if (trashMode) {
+    return (
+      <div className={styles.itemWithMenu}>
+        <div
+          className={styles.folderTile}
+          data-id={entry.id}
+          data-type="folder"
+          data-name={entry.name}
+        >
+          <FolderFilledIcon className={styles.folderIcon} width={22} height={22} />
+          <span className={styles.folderName}>{entry.name}</span>
+          {entry.pinned && (
+            <StarFilledIcon
+              className={styles.folderStar}
+              width={19}
+              height={19}
+              aria-label="Favorite"
+            />
+          )}
+        </div>
+        <ItemMenu
+          className={`${styles.itemMenuSlot} ${styles.folderMenuSlot}`}
+          label={`Options for ${entry.name}`}
+          items={menuItemsFor(entry, { trashMode, actions })}
+        />
+      </div>
+    );
+  }
   const importDrop = importState?.dropFolderId === entry.id;
   const drop = organize.dropProps(entry.id, { openOnHover: true });
   const dropActive = organize.dropOverId === entry.id;
@@ -189,8 +236,10 @@ function FolderTile({
   );
 }
 
-function DocumentCard({
+export function DocumentCard({
   entry,
+  trashMode = false,
+  actions,
   selected,
   onToggle,
   onItemClick,
@@ -200,6 +249,43 @@ function DocumentCard({
   onDragEnd,
 }) {
   const meta = metaText(entry);
+  if (trashMode) {
+    return (
+      <div className={styles.itemWithMenu}>
+        <div
+          className={styles.card}
+          data-id={entry.id}
+          data-type={entry.type}
+          data-name={entry.name}
+        >
+          <Thumbnail entry={entry} />
+          <div className={styles.caption}>
+            <div
+              className={`${styles.cardTitleRow}${
+                entry.pinned ? ` ${styles.cardTitlePinned}` : ""
+              }`}
+            >
+              <span className={styles.cardName}>{entry.name}</span>
+              {entry.pinned && (
+                <StarFilledIcon
+                  className={styles.cardStar}
+                  width={19}
+                  height={19}
+                  aria-label="Favorite"
+                />
+              )}
+            </div>
+            <div className={styles.cardMeta}>{meta}</div>
+          </div>
+        </div>
+        <ItemMenu
+          className={`${styles.itemMenuSlot} ${styles.cardMenuSlot}`}
+          label={`Options for ${entry.name}`}
+          items={menuItemsFor(entry, { trashMode, actions })}
+        />
+      </div>
+    );
+  }
   return (
     <Link
       to={`/doc/${encodeURIComponent(entry.id)}`}
@@ -244,9 +330,11 @@ function DocumentCard({
   );
 }
 
-function ListRow({
+export function ListRow({
   entry,
   kind,
+  trashMode = false,
+  actions,
   selected,
   onToggle,
   onItemClick,
@@ -258,6 +346,38 @@ function ListRow({
 }) {
   const importState = useImport();
   const isFolder = kind === "folder";
+  if (trashMode) {
+    return (
+      <div className={styles.itemWithMenu}>
+        <div
+          className={styles.listRow}
+          data-id={entry.id}
+          data-type={isFolder ? "folder" : entry.type}
+          data-name={entry.name}
+        >
+          {isFolder ? (
+            <span className={`${styles.listThumb} ${styles.listThumbFolder}`}>
+              <FolderFilledIcon className={styles.listFolderIcon} width={26} height={26} />
+            </span>
+          ) : (
+            <span className={styles.listThumb}>
+              <Thumbnail entry={entry} />
+            </span>
+          )}
+          <span className={styles.listName}>{entry.name}</span>
+          {!isFolder && <span className={styles.listMeta}>{metaText(entry)}</span>}
+          {entry.pinned && (
+            <StarFilledIcon className={styles.listStar} width={18} height={18} aria-label="Favorite" />
+          )}
+        </div>
+        <ItemMenu
+          className={`${styles.itemMenuSlot} ${styles.listMenuSlot}`}
+          label={`Options for ${entry.name}`}
+          items={menuItemsFor(entry, { trashMode, actions })}
+        />
+      </div>
+    );
+  }
   const importDrop = isFolder && importState?.dropFolderId === entry.id;
   const drop = isFolder ? organize.dropProps(entry.id, { openOnHover: true }) : {};
   const dropActive = isFolder && organize.dropOverId === entry.id;
@@ -306,7 +426,12 @@ function ListRow({
   );
 }
 
-function SortMenu() {
+function sortLabel(option, variant) {
+  if (variant === "trash" && option.id === "opened") return "Last updated";
+  return option.label;
+}
+
+export function SortMenu({ variant } = {}) {
   const {
     sort,
     setSortField,
@@ -347,7 +472,11 @@ function SortMenu() {
   };
 
   return (
-    <div className={styles.sortWrap} ref={rootRef}>
+    <div
+      className={`${styles.sortWrap}${variant === "trash" ? ` ${styles.sortWrapTrash}` : ""}`}
+      ref={rootRef}
+    >
+      {variant === "trash" && <span className={styles.sortEyebrow}>Sort by</span>}
       <button
         type="button"
         ref={buttonRef}
@@ -357,7 +486,7 @@ function SortMenu() {
         aria-label="Sort and view"
         onClick={() => setOpen((value) => !value)}
       >
-        <span>{current.label}</span>
+        <span>{sortLabel(current, variant)}</span>
         <ChevronWideIcon width={26} height={26} />
       </button>
       {open && (
@@ -372,7 +501,7 @@ function SortMenu() {
               className={styles.menuItem}
               onClick={() => choose(() => setSortField(option.id))}
             >
-              <span>{option.label}</span>
+              <span>{sortLabel(option, variant)}</span>
               <span className={styles.menuCheck} aria-hidden="true">
                 {sort.field === option.id && <CheckIcon width={16} height={16} />}
               </span>
@@ -515,7 +644,10 @@ export default function LibraryPage({ mode = "root" }) {
   let folderMissing = false;
 
   if (mode === "folder") {
-    if (folder && folder.type === "folder") {
+    const folderAvailable = Boolean(
+      folder && folder.type === "folder" && !isTrashed(folder)
+    );
+    if (folderAvailable) {
       title = folder.name;
       listEntries = entries.filter(
         (entry) => (entry.parent || "") === folder.id && !isTrashed(entry)
@@ -523,8 +655,8 @@ export default function LibraryPage({ mode = "root" }) {
       emptyTitle = "This folder is empty";
       emptyHint = "Move a file here or create something new.";
     } else {
-      folderMissing = !loading && !folder;
-      title = folder ? folder.name : "Folder";
+      folderMissing = !loading && (!folder || isTrashed(folder));
+      title = folderAvailable ? folder.name : "Folder";
       listEntries = [];
       emptyTitle = folderMissing ? "Folder not found" : "This folder is empty";
       emptyHint = folderMissing

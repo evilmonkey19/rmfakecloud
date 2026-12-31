@@ -149,3 +149,32 @@ func TestLibraryContentCacheKeepsExtra(t *testing.T) {
 		t.Fatalf("extra1=%+v extra2=%+v", extra1, extra2)
 	}
 }
+
+func TestLibraryTrashMarksDescendants(t *testing.T) {
+	blobs := map[string][]byte{
+		"mf": []byte(`{"visibleName":"Folder","type":"CollectionType","parent":"trash"}`),
+		"cf": []byte(`{"tags":[]}`),
+		"md": []byte(`{"visibleName":"Child","type":"DocumentType","parent":"folder-1"}`),
+		"cd": []byte(`{"fileType":"notebook","pages":["p1"]}`),
+		"mr": []byte("page"),
+	}
+	b := newLibraryBuilder(func(uid, hash string) ([]byte, error) { return blobs[hash], nil })
+	doc := func(id string, files ...*models.HashEntry) *models.HashDoc {
+		return &models.HashDoc{HashEntry: models.HashEntry{EntryName: id}, Files: files}
+	}
+	tree := &models.HashTree{Hash: "root", Docs: []*models.HashDoc{
+		doc("folder-1",
+			models.NewHashEntry("mf", "folder-1.metadata", 1),
+			models.NewHashEntry("cf", "folder-1.content", 1)),
+		doc("child-1",
+			models.NewHashEntry("md", "child-1.metadata", 1),
+			models.NewHashEntry("cd", "child-1.content", 1),
+			models.NewHashEntry("mr", "child-1/p1.rm", 1)),
+	}}
+	resp := b.build("u", tree)
+	for _, entry := range resp.Entries {
+		if !entry.Trashed {
+			t.Fatalf("entry %s should be trashed: %+v", entry.ID, entry)
+		}
+	}
+}
