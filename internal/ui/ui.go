@@ -53,6 +53,7 @@ type blobHandler interface {
 	GetCachedTree(uid string) (tree *models.HashTree, err error)
 	LoadBlob(uid, blobID string) (reader io.ReadCloser, gen int64, size int64, crc32c string, err error)
 	CreateBlobDocument(uid, name, parent string, reader io.Reader) (doc *storage.Document, err error)
+	CreateBlobDocumentWithOptions(uid, name, parent string, reader io.Reader, opts storage.UploadOptions) (doc *storage.Document, err error)
 	UpdateBlobDocument(uid, docID, name, parent string) (err error)
 	DeleteBlobDocument(uid, docID string) (err error)
 	CreateBlobFolder(uid, name, parent string) (doc *storage.Document, err error)

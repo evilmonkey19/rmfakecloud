@@ -214,6 +214,14 @@
   flex-direction: column;
 }
 
+.dropBody {
+  position: relative;
+}
+
+.dropBodyDragging {
+  position: relative;
+}
+
 .folderGrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
@@ -228,6 +236,11 @@
   column-gap: 15px;
   row-gap: 24px;
   align-items: start;
+}
+
+.folderTileDrop {
+  outline: 2px dashed var(--rm-focus);
+  outline-offset: 2px;
 }
 
 .folderTile {
@@ -396,6 +409,11 @@
   display: flex;
   flex-direction: column;
   border-top: 1px solid var(--rm-border);
+}
+
+.listRowDrop {
+  outline: 2px dashed var(--rm-focus);
+  outline-offset: -2px;
 }
 
 .listRow {

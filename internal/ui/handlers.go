@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"mime"
 	"net/http"
 	"net/url"
@@ -450,50 +451,112 @@ func (app *ReactAppWrapper) createDocument(c *gin.Context) {
 	log.Info("uploading documents from: ", uid)
 
 	backend := app.getBackend(c)
+	parent := c.Query("parent")
+	if parent == "root" {
+		parent = ""
+	}
+	conflict := c.Query("conflict")
+	maxSize := int64(0)
+	if app.cfg != nil {
+		maxSize = app.cfg.MaxUploadSize
+	}
+	opts := storage.UploadOptions{Conflict: conflict, MaxSize: maxSize}
 
-	form, err := c.MultipartForm()
+	reader, err := c.Request.MultipartReader()
 	if err != nil {
 		log.Error(err)
 		badReq(c, "not multiform")
 		return
 	}
-	parentID := ""
-	if parent, ok := form.Value["parent"]; ok {
-		if parent[0] != "root" {
-			parentID = parent[0]
-		}
-	}
-
-	log.Info("Parent: " + parentID)
-
 	docs := []*storage.Document{}
-	for _, file := range form.File["file"] {
-		f, err := file.Open()
+	for {
+		part, err := reader.NextPart()
+		if errors.Is(err, io.EOF) {
+			break
+		}
 		if err != nil {
-			log.Error("[ui] ", err)
-			badReq(c, "cant open attachment")
+			log.Error(err)
+			badReq(c, "invalid form")
 			return
 		}
-
-		defer f.Close()
-		//do the stuff
-		log.Info(uiLogger, fmt.Sprintf("Uploading %s , size: %d", file.Filename, file.Size))
-
-		doc, err := backend.CreateDocument(uid, file.Filename, parentID, f)
-		if err != nil {
-			var existsErr *models.ErrDocumentExists
-			if errors.As(err, &existsErr) {
-				c.AbortWithStatusJSON(http.StatusConflict, gin.H{"error": err.Error(), "docId": existsErr.DocID})
+		switch part.FormName() {
+		case "parent":
+			value, readErr := io.ReadAll(io.LimitReader(part, 1024))
+			part.Close()
+			if readErr == nil {
+				parent = strings.TrimSpace(string(value))
+				if parent == "root" {
+					parent = ""
+				}
+			}
+		case "conflict":
+			value, readErr := io.ReadAll(io.LimitReader(part, 64))
+			part.Close()
+			if readErr == nil {
+				conflict = strings.TrimSpace(string(value))
+				opts.Conflict = conflict
+			}
+		case "file":
+			filename := part.FileName()
+			if filename == "" {
+				part.Close()
+				continue
+			}
+			log.Info(uiLogger, fmt.Sprintf("Importing %s into parent %q", filename, parent))
+			var doc *storage.Document
+			if b15, ok := backend.(*backend15); ok {
+				doc, err = b15.CreateDocumentWithOptions(uid, filename, parent, part, opts)
+			} else {
+				doc, err = backend.CreateDocument(uid, filename, parent, part)
+			}
+			part.Close()
+			if err != nil {
+				writeImportError(c, err)
 				return
 			}
-			log.Error(err)
-			c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-			return
+			docs = append(docs, doc)
+		default:
+			part.Close()
 		}
-		docs = append(docs, doc)
+	}
+	if len(docs) == 0 {
+		badReq(c, "no file")
+		return
 	}
 	backend.Sync(uid)
 	c.JSON(http.StatusOK, docs)
+}
+
+func writeImportError(c *gin.Context, err error) {
+	var existsErr *models.ErrDocumentExists
+	switch {
+	case errors.As(err, &existsErr):
+		c.AbortWithStatusJSON(http.StatusConflict, gin.H{
+			"error": "A file with this name already exists",
+			"code":  "exists",
+			"docId": existsErr.DocID,
+			"name":  existsErr.Name,
+		})
+	case errors.Is(err, storage.ErrUnsupportedType):
+		c.AbortWithStatusJSON(http.StatusUnsupportedMediaType, gin.H{
+			"error": "Unsupported file type. PDF, EPUB, JPG, PNG and rmdoc files are supported.",
+			"code":  "unsupported",
+		})
+	case errors.Is(err, storage.ErrFileTooLarge):
+		c.AbortWithStatusJSON(http.StatusRequestEntityTooLarge, gin.H{
+			"error": "File is too large",
+			"code":  "too_large",
+		})
+	case strings.HasPrefix(err.Error(), "cannot read "):
+		log.Warn("cannot import upload: ", err)
+		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{
+			"error": err.Error(),
+			"code":  "invalid",
+		})
+	default:
+		log.Error(err)
+		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+	}
 }
 
 func (app *ReactAppWrapper) getAppUsers(c *gin.Context) {

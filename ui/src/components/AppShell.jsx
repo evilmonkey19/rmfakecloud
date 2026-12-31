@@ -4,6 +4,7 @@ import { toast } from "react-toastify";
 
 import ScreenShareInvite from "./ScreenShareInvite";
 import { NewFolderDialog, NewNotebookDialog } from "./CreateDialogs";
+import { ImportPanel, useImport } from "../library/import";
 
 import apiService from "../services/api.service";
 import { useLibrary } from "../library/store";
@@ -197,8 +198,11 @@ function TopBar({ onMenu, menuOpen, onNavigate }) {
   const fileInputRef = useRef(null);
   const [notebookDialogOpen, setNotebookDialogOpen] = useState(false);
   const [folderDialogOpen, setFolderDialogOpen] = useState(false);
-  const [uploading, setUploading] = useState(false);
   const [quickBusy, setQuickBusy] = useState(false);
+  const importState = useImport();
+  const dragging = Boolean(importState?.dragging);
+  const enqueue = importState?.enqueue;
+  const activeFolder = importState?.activeFolder || "";
 
   let parentId = "";
   const folderMatch = location.pathname.match(/^\/folder\/([^/]+)/);
@@ -223,32 +227,11 @@ function TopBar({ onMenu, menuOpen, onNavigate }) {
   const defaultNotebookName = nextEntryName("Notebook", entries, parentId, "notebook");
   const defaultFolderName = nextEntryName("New folder", entries, parentId, "folder");
 
-  const handleImport = async (event) => {
+  const handleImport = (event) => {
     const files = Array.from(event.target.files || []);
     event.target.value = "";
-    if (!files.length) return;
-    setUploading(true);
-    try {
-      await apiService.upload("root", files);
-      window.dispatchEvent(new CustomEvent("rm-library-changed"));
-      toast.success(files.length === 1 ? `Imported ${files[0].name}` : `Imported ${files.length} files`);
-    } catch (error) {
-      if (error.status === 409 && error.docId) {
-        if (window.confirm(`${error.message}\n\nOverwrite?`)) {
-          try {
-            await apiService.deleteDocument(error.docId);
-            await apiService.upload("root", files);
-            window.dispatchEvent(new CustomEvent("rm-library-changed"));
-          } catch (retryError) {
-            toast.error(`Import failed: ${retryError.message || retryError}`);
-          }
-        }
-      } else {
-        toast.error(`Import failed: ${error.message || error}`);
-      }
-    } finally {
-      setUploading(false);
-    }
+    if (!files.length || !enqueue) return;
+    enqueue(files, activeFolder);
   };
 
   const handleCreateNotebook = async (name) => {
@@ -293,60 +276,65 @@ function TopBar({ onMenu, menuOpen, onNavigate }) {
         <MenuIcon size={24} />
       </button>
 
-      <div className={styles.topActions}>
-        <button
-          type="button"
-          className={styles.topAction}
-          aria-label="Notebook"
-          onClick={() => setNotebookDialogOpen(true)}
-        >
-          <NotebookPlusIcon />
-          <span className={styles.actionLabel}>Notebook</span>
-        </button>
-        <button
-          type="button"
-          className={styles.topAction}
-          aria-label="Folder"
-          onClick={() => setFolderDialogOpen(true)}
-        >
-          <FolderPlusIcon />
-          <span className={styles.actionLabel}>Folder</span>
-        </button>
-        <button
-          type="button"
-          className={styles.topAction}
-          aria-label="Quick sheets"
-          onClick={handleQuickSheet}
-          disabled={quickBusy}
-        >
-          <QuickSheetsIcon />
-          <span className={styles.actionLabel}>Quick sheets</span>
-        </button>
-        <button
-          type="button"
-          className={styles.topAction}
-          aria-label="Import"
-          onClick={() => fileInputRef.current?.click()}
-          disabled={uploading}
-        >
-          <ImportIcon />
-          <span className={styles.actionLabel}>Import</span>
-        </button>
-        <input
-          ref={fileInputRef}
-          type="file"
-          multiple
-          accept=".pdf,.epub,.rmdoc,.zip,application/pdf,application/epub+zip"
-          onChange={handleImport}
-          className={styles.fileInput}
-          aria-label="Import files"
-          tabIndex={-1}
-        />
-      </div>
+      {dragging ? (
+        <div className={styles.dropHeaderText}>Drop file to upload to reMarkable</div>
+      ) : (
+        <div className={styles.topActions}>
+          <button
+            type="button"
+            className={styles.topAction}
+            aria-label="Notebook"
+            onClick={() => setNotebookDialogOpen(true)}
+          >
+            <NotebookPlusIcon />
+            <span className={styles.actionLabel}>Notebook</span>
+          </button>
+          <button
+            type="button"
+            className={styles.topAction}
+            aria-label="Folder"
+            onClick={() => setFolderDialogOpen(true)}
+          >
+            <FolderPlusIcon />
+            <span className={styles.actionLabel}>Folder</span>
+          </button>
+          <button
+            type="button"
+            className={styles.topAction}
+            aria-label="Quick sheets"
+            onClick={handleQuickSheet}
+            disabled={quickBusy}
+          >
+            <QuickSheetsIcon />
+            <span className={styles.actionLabel}>Quick sheets</span>
+          </button>
+          <button
+            type="button"
+            className={styles.topAction}
+            aria-label="Import"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <ImportIcon />
+            <span className={styles.actionLabel}>Import</span>
+          </button>
+        </div>
+      )}
+      <input
+        ref={fileInputRef}
+        type="file"
+        multiple
+        accept=".pdf,.epub,.rmdoc,.zip,.jpg,.jpeg,.png,application/pdf,application/epub+zip,image/jpeg,image/png"
+        onChange={handleImport}
+        className={styles.fileInput}
+        aria-label="Import files"
+        tabIndex={-1}
+      />
 
-      <div className={styles.topAccount}>
-        <AccountMenu onNavigate={onNavigate} variant="top" />
-      </div>
+      {!dragging && (
+        <div className={styles.topAccount}>
+          <AccountMenu onNavigate={onNavigate} variant="top" />
+        </div>
+      )}
 
       <button
         type="button"
@@ -499,6 +487,7 @@ export default function AppShell({ children }) {
           {children}
         </main>
       </div>
+      <ImportPanel />
       <ScreenShareInvite />
     </div>
   );
