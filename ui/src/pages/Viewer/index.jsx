@@ -28,6 +28,7 @@ import {
   ChevronUpIcon,
 } from "../../components/icons";
 import ExportDialog from "../../components/ExportDialog";
+import TextEditor from "./TextEditor";
 import styles from "./Viewer.module.scss";
 
 const API = "/ui/api";
@@ -544,9 +545,12 @@ export default function ViewerPage() {
   const [svgSearchMarks, setSvgSearchMarks] = useState([]);
   const [quickBusy, setQuickBusy] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [textReady, setTextReady] = useState(false);
+  const [textFocusSignal, setTextFocusSignal] = useState(0);
 
   const scrollerRef = useRef(null);
   const sheetRef = useRef(null);
+  const pageSvgHostRef = useRef(null);
   const jumpInputRef = useRef(null);
   const searchInputRef = useRef(null);
   const lastSearchQueryRef = useRef("");
@@ -604,6 +608,7 @@ export default function ViewerPage() {
     lastSearchQueryRef.current = "";
     setFitMode("width");
     setPdfError("");
+    setTextReady(false);
     setPageSvg({ url: "", svg: "" });
     setInkSvg({ url: "", svg: "" });
     setZoom(1);
@@ -712,6 +717,19 @@ export default function ViewerPage() {
     doc.pages.length > 0 && pageNumber >= 1 && pageNumber <= doc.pages.length
       ? doc.pages[pageNumber - 1]
       : null;
+
+  useEffect(() => {
+    setTextReady(false);
+  }, [pageMeta?.id, id]);
+
+  // While the editable text layer is up, remove the duplicate SVG text nodes
+  // so the browser's text locator/caret only ever sees the editable copy.
+  useEffect(() => {
+    if (!textReady) return;
+    const host = pageSvgHostRef.current;
+    if (!host) return;
+    host.querySelectorAll("svg text").forEach((node) => node.remove());
+  }, [textReady, pageSvg.svg, pageMeta]);
 
   let viewerKind = "loading";
   if (doc.status === "ready") {
@@ -935,14 +953,9 @@ export default function ViewerPage() {
     const wanted = fold(trimmedSearch);
     let frame = 0;
     const compute = () => {
-      const svg = root.querySelector(".pageview-svg svg");
-      if (!svg) {
-        setSvgSearchMarks([]);
-        return;
-      }
       const base = root.getBoundingClientRect();
       const rects = [];
-      svg.querySelectorAll("text").forEach((node) => {
+      const addRect = (node) => {
         if (!fold(node.textContent || "").includes(wanted)) return;
         const box = node.getBoundingClientRect();
         if (box.width <= 0 || box.height <= 0) return;
@@ -952,7 +965,16 @@ export default function ViewerPage() {
           w: box.width,
           h: box.height,
         });
-      });
+      };
+      const svg = root.querySelector(".pageview-svg svg");
+      if (svg) {
+        svg.querySelectorAll("text").forEach(addRect);
+      }
+      // Writable notebook pages replace the SVG text with the editor layer.
+      if (rects.length === 0) {
+        const editor = root.querySelector('[data-testid="text-editor"]');
+        if (editor) editor.querySelectorAll("[data-para]").forEach(addRect);
+      }
       setSvgSearchMarks(rects);
     };
     compute();
@@ -962,7 +984,7 @@ export default function ViewerPage() {
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", compute);
     };
-  }, [searchOpen, trimmedSearch, viewerKind, pageSvg, pageNumber, zoom]);
+  }, [searchOpen, trimmedSearch, viewerKind, pageSvg, pageNumber, zoom, textReady]);
 
   const handleQuickSheet = useCallback(async () => {
     if (quickBusy) return;
@@ -1504,7 +1526,8 @@ export default function ViewerPage() {
             }`}
             aria-label="Text tool"
             aria-pressed={textToolActive}
-            disabled
+            disabled={viewerKind !== "notebook"}
+            onClick={() => setTextFocusSignal((value) => value + 1)}
           >
             <TextToolIcon size={24.5} />
           </button>
@@ -1659,11 +1682,23 @@ export default function ViewerPage() {
                   (pageMeta &&
                   pageSvg.svg &&
                   pageSvg.url === pageMeta.svgUrl ? (
-                    <div
-                      className={`${styles.pageSvg} pageview-svg`}
-                      data-testid="notebook-page"
-                      dangerouslySetInnerHTML={{ __html: pageSvg.svg }}
-                    />
+                    <>
+                      <div
+                        ref={pageSvgHostRef}
+                        className={`${styles.pageSvg} pageview-svg`}
+                        data-testid="notebook-page"
+                        dangerouslySetInnerHTML={{ __html: pageSvg.svg }}
+                      />
+                      <TextEditor
+                        key={`${id}-${pageMeta.id}`}
+                        docId={id}
+                        pageId={pageMeta.id}
+                        pageWidth={pageWidth}
+                        focusSignal={textFocusSignal}
+                        onReady={setTextReady}
+                        onHashChange={() => {}}
+                      />
+                    </>
                   ) : (
                     <PagePlaceholder />
                   ))}

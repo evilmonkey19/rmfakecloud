@@ -173,6 +173,12 @@
   }
 }
 
+.pageSvgEditing {
+  :global(svg text) {
+    visibility: hidden;
+  }
+}
+
 .pagePlaceholder {
   width: 100%;
   aspect-ratio: 1404 / 1872;

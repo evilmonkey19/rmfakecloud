@@ -1,7 +1,8 @@
 /* Design tokens for the reMarkable desktop-style shell. */
 
-/* One sans (Inter) and one serif (Playfair Display) for the whole app. The
-   files are served from the Go embed and shared with the SVG page renderer. */
+/* App chrome uses Inter and Playfair Display; typed text on notebook pages
+   uses the sturdy Caladea serif matching the official app's headings.
+   The files are served from the Go embed and shared with the SVG renderer. */
 @font-face {
   font-family: "Inter";
   src: url("/fonts/inter.ttf") format("truetype");
@@ -23,6 +24,38 @@
   src: url("/fonts/playfair-display.ttf") format("truetype");
   font-weight: 400;
   font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Caladea";
+  src: url("/fonts/caladea-regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Caladea";
+  src: url("/fonts/caladea-italic.ttf") format("truetype");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Caladea";
+  src: url("/fonts/caladea-bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Caladea";
+  src: url("/fonts/caladea-bolditalic.ttf") format("truetype");
+  font-weight: 700;
+  font-style: italic;
   font-display: swap;
 }
 

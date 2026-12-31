@@ -351,26 +351,30 @@ func finishSVG(b *svgBuilder, opts Options) ([]byte, error) {
 	if base == "" {
 		base = "/fonts/"
 	}
-	sansURL := base + "inter.ttf"
-	italicURL := base + "inter-italic.ttf"
-	serifURL := base + "playfair-display.ttf"
-	if opts.EmbedFonts {
-		if b, err := FontFile("inter.ttf"); err == nil {
-			sansURL = "data:font/ttf;base64," + base64.StdEncoding.EncodeToString(b)
+	fontURL := func(name string) string {
+		url := base + name
+		if opts.EmbedFonts {
+			if b, err := FontFile(name); err == nil {
+				url = "data:font/ttf;base64," + base64.StdEncoding.EncodeToString(b)
+			}
 		}
-		if b, err := FontFile("inter-italic.ttf"); err == nil {
-			italicURL = "data:font/ttf;base64," + base64.StdEncoding.EncodeToString(b)
-		}
-		if b, err := FontFile("playfair-display.ttf"); err == nil {
-			serifURL = "data:font/ttf;base64," + base64.StdEncoding.EncodeToString(b)
-		}
+		return url
 	}
+	sansURL := fontURL("inter.ttf")
+	italicURL := fontURL("inter-italic.ttf")
+	serifURL := fontURL("caladea-regular.ttf")
+	serifItalicURL := fontURL("caladea-italic.ttf")
+	serifBoldURL := fontURL("caladea-bold.ttf")
+	serifBoldItalicURL := fontURL("caladea-bolditalic.ttf")
 	var out strings.Builder
 	fmt.Fprintf(&out, `<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" role="img" aria-label="Page" style="text-rendering:geometricPrecision">`, PageWidth, height, PageWidth, height)
 	out.WriteString(`<style>`)
 	fmt.Fprintf(&out, `@font-face{font-family:'RM Sans';src:url('%s') format('truetype');font-weight:100 900;font-style:normal}`+"\n", sansURL)
 	fmt.Fprintf(&out, `@font-face{font-family:'RM Sans';src:url('%s') format('truetype');font-weight:100 900;font-style:italic}`+"\n", italicURL)
 	fmt.Fprintf(&out, `@font-face{font-family:'RM Serif';src:url('%s') format('truetype');font-weight:400;font-style:normal}`+"\n", serifURL)
+	fmt.Fprintf(&out, `@font-face{font-family:'RM Serif';src:url('%s') format('truetype');font-weight:400;font-style:italic}`+"\n", serifItalicURL)
+	fmt.Fprintf(&out, `@font-face{font-family:'RM Serif';src:url('%s') format('truetype');font-weight:700;font-style:normal}`+"\n", serifBoldURL)
+	fmt.Fprintf(&out, `@font-face{font-family:'RM Serif';src:url('%s') format('truetype');font-weight:700;font-style:italic}`+"\n", serifBoldItalicURL)
 	out.WriteString(`</style>`)
 	if !opts.Transparent {
 		fmt.Fprintf(&out, `<rect x="0" y="0" width="%d" height="%d" fill="#ffffff"/>`, PageWidth, height)
