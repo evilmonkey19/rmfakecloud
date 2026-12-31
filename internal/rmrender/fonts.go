@@ -9,8 +9,14 @@ import (
 	"golang.org/x/image/math/fixed"
 )
 
-//go:embed fonts/rm-sans-regular.ttf fonts/rm-serif-regular.ttf
+//go:embed fonts/inter.ttf fonts/playfair-display.ttf
 var fontFS embed.FS
+
+// FontFile returns the bytes of a bundled font served to the browser too, so
+// the web UI and the SVG renderer use the exact same files.
+func FontFile(name string) ([]byte, error) {
+	return fontFS.ReadFile("fonts/" + name)
+}
 
 type fontSet struct {
 	sans  *sfnt.Font
@@ -25,10 +31,10 @@ var (
 func loadFonts() *fontSet {
 	fontsOnce.Do(func() {
 		fs := &fontSet{}
-		if b, err := fontFS.ReadFile("fonts/rm-sans-regular.ttf"); err == nil {
+		if b, err := fontFS.ReadFile("fonts/inter.ttf"); err == nil {
 			fs.sans, _ = sfnt.Parse(b)
 		}
-		if b, err := fontFS.ReadFile("fonts/rm-serif-regular.ttf"); err == nil {
+		if b, err := fontFS.ReadFile("fonts/playfair-display.ttf"); err == nil {
 			fs.serif, _ = sfnt.Parse(b)
 		}
 		fontsData = fs

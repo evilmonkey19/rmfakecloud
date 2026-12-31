@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/ddvk/rmfakecloud/internal/rmrender"
 	"github.com/gin-gonic/gin"
 	log "github.com/sirupsen/logrus"
 )
@@ -12,9 +13,7 @@ import (
 func (app *ReactAppWrapper) RegisterRoutes(router *gin.Engine) {
 	router.StaticFS(app.prefix, app)
 
-	router.GET("/fonts/*filepath", func(c *gin.Context) {
-		c.FileFromFS("/fonts"+c.Param("filepath"), app.fs)
-	})
+	router.GET("/fonts/*filepath", app.serveFont)
 
 	router.GET("/favicon.ico", func(c *gin.Context) {
 		c.FileFromFS("/favicon.ico", app.fs)
@@ -76,6 +75,7 @@ func (app *ReactAppWrapper) RegisterRoutes(router *gin.Engine) {
 	// auth.POST("changeEmail", app.changePassword)
 
 	auth.GET("documents", app.listDocuments)
+	auth.GET("library", app.getLibrary)
 	auth.GET("documents/:docid", app.getDocument)
 	auth.POST("documents/upload", app.createDocument)
 
@@ -117,4 +117,19 @@ func (app *ReactAppWrapper) RegisterRoutes(router *gin.Engine) {
 	admin.PUT("users", app.updateUser)
 	admin.POST("users", app.createUser)
 	admin.GET("users", app.getAppUsers)
+}
+
+func (app *ReactAppWrapper) serveFont(c *gin.Context) {
+	name := strings.TrimPrefix(c.Param("filepath"), "/")
+	if name != "inter.ttf" && name != "playfair-display.ttf" {
+		c.Status(http.StatusNotFound)
+		return
+	}
+	data, err := rmrender.FontFile(name)
+	if err != nil {
+		c.Status(http.StatusNotFound)
+		return
+	}
+	c.Header("Cache-Control", immutableCache)
+	c.Data(http.StatusOK, "font/ttf", data)
 }

@@ -121,6 +121,15 @@ class ApiServices {
       return r.json();
     });
   }
+  library() {
+    return fetch(`${constants.ROOT_URL}/library`, {
+      method: "GET",
+      headers: this.header(),
+    }).then((r) => {
+      handleError(r);
+      return r.json();
+    });
+  }
   getCode() {
     return fetch(`${constants.ROOT_URL}/newcode`, {
       method: "GET",

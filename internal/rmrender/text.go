@@ -36,8 +36,8 @@ const (
 )
 
 const (
-	sansFamily  = "'RM Sans', 'Noto Sans', Arial, Helvetica, sans-serif"
-	serifFamily = "'RM Serif', 'Noto Serif', Georgia, 'Times New Roman', serif"
+	sansFamily  = "'RM Sans', 'Inter', Arial, Helvetica, sans-serif"
+	serifFamily = "'RM Serif', 'Playfair Display', Georgia, 'Times New Roman', serif"
 )
 
 type styledChar struct {

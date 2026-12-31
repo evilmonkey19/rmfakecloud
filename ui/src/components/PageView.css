@@ -1,18 +1,3 @@
-@font-face {
-  font-family: 'RM Sans';
-  src: url('/fonts/rm-sans-regular.ttf') format('truetype');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'RM Serif';
-  src: url('/fonts/rm-serif-regular.ttf') format('truetype');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
 .pageview {
   position: relative;
   background: #fff;
@@ -42,7 +27,7 @@
   align-items: center;
   justify-content: center;
   color: #6b6b6b;
-  font-family: 'RM Sans', sans-serif;
+  font-family: var(--font-sans);
   font-size: 14px;
   background: #fff;
 }

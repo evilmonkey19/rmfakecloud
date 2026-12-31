@@ -676,7 +676,7 @@ func (fs *FileSystemStorage) LoadBlob(uid, blobid string) (reader io.ReadCloser,
 	log.Debugln("Fullpath:", blobPath)
 	if blobid == rootBlob {
 		historyPath := path.Join(fs.getUserBlobPath(uid), historyFile)
-		lock, err := fslock.Lock(historyPath)
+		lock, err := fslock.LockShared(historyPath)
 		if err != nil {
 			log.Error("cannot obtain lock")
 			return nil, 0, 0, "", err
