@@ -100,6 +100,7 @@ func (app *ReactAppWrapper) RegisterRoutes(router *gin.Engine) {
 	auth.GET("integrations/:intid/download/*path", app.downloadThroughIntegration)
 
 	ss := auth.Group("screenshare")
+	ss.GET("active", app.screenshareActive)
 	ss.GET("room", app.screenshareJoinActive)
 	ss.GET("room/:roomId", app.screenshareGetRoom)
 	ss.GET("offer", app.screenshareGetOffer)

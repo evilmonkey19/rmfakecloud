@@ -949,6 +949,25 @@ func (app *ReactAppWrapper) downloadThroughIntegration(c *gin.Context) {
 	c.DataFromReader(http.StatusOK, size, contentType, response, nil)
 }
 
+// screenshareActive reports whether the user has an active share room without treating
+// "no share" as an HTTP error; the web app polls it to offer Accept / Decline everywhere.
+func (app *ReactAppWrapper) screenshareActive(c *gin.Context) {
+	uid := userID(c)
+
+	roomID := app.roomManager.FindActiveRoom(uid)
+	room := app.roomManager.GetRoom(roomID)
+	if room == nil {
+		c.JSON(http.StatusOK, gin.H{"active": false})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"active":  true,
+		"roomId":  room.RoomID,
+		"clients": app.roomManager.GetClients(roomID),
+	})
+}
+
 func (app *ReactAppWrapper) screenshareJoinActive(c *gin.Context) {
 	uid := userID(c)
 
