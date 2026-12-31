@@ -6,6 +6,7 @@ import ScreenShareInvite from "./ScreenShareInvite";
 import SelectionBar from "./SelectionBar";
 import { useOrganize } from "../library/organize";
 import { NewFolderDialog, NewNotebookDialog } from "./CreateDialogs";
+import { ConfirmDialog } from "./Dialog";
 import { ImportPanel, useImport } from "../library/import";
 
 import apiService from "../services/api.service";
@@ -17,6 +18,7 @@ import {
   ChevronDownIcon,
   CloseIcon,
   EbookIcon,
+  EmptyTrashIcon,
   FavoriteIcon,
   FolderPlusIcon,
   ImportIcon,
@@ -180,6 +182,7 @@ function nextEntryName(base, entries, parentId, type) {
       .filter(
         (entry) =>
           !entry.trashed &&
+          entry.parent !== "trash" &&
           (entry.parent || "") === parentId &&
           entry.type === type
       )
@@ -200,7 +203,10 @@ function TopBar({ onMenu, menuOpen, onNavigate }) {
   const fileInputRef = useRef(null);
   const [notebookDialogOpen, setNotebookDialogOpen] = useState(false);
   const [folderDialogOpen, setFolderDialogOpen] = useState(false);
+  const [emptyDialogOpen, setEmptyDialogOpen] = useState(false);
+  const [emptyBusy, setEmptyBusy] = useState(false);
   const [quickBusy, setQuickBusy] = useState(false);
+  const isTrash = location.pathname === "/trash";
   const importState = useImport();
   const dragging = Boolean(importState?.dragging);
   const enqueue = importState?.enqueue;
@@ -219,6 +225,7 @@ function TopBar({ onMenu, menuOpen, onNavigate }) {
   const existingTags = useMemo(() => {
     const tags = new Set();
     for (const entry of entries || []) {
+      if (entry.trashed || entry.parent === "trash") continue;
       for (const tag of entry.tags || []) {
         if (tag) tags.add(tag);
       }
@@ -247,6 +254,21 @@ function TopBar({ onMenu, menuOpen, onNavigate }) {
     await apiService.createFolder({ name, parentId, tags });
     window.dispatchEvent(new CustomEvent("rm-library-changed"));
     toast.success(`Created ${name}`);
+  };
+
+  const handleEmptyTrash = async () => {
+    if (emptyBusy) return;
+    setEmptyBusy(true);
+    try {
+      await apiService.emptyTrash();
+      window.dispatchEvent(new CustomEvent("rm-library-changed"));
+      toast.success("Trash emptied");
+      setEmptyDialogOpen(false);
+    } catch (error) {
+      toast.error(`Could not empty Trash: ${error.message || error}`);
+    } finally {
+      setEmptyBusy(false);
+    }
   };
 
   const handleQuickSheet = async () => {
@@ -280,7 +302,7 @@ function TopBar({ onMenu, menuOpen, onNavigate }) {
 
       {dragging ? (
         <div className={styles.dropHeaderText}>Drop file to upload to reMarkable</div>
-      ) : (
+      ) : isTrash ? null : (
         <div className={styles.topActions}>
           <button
             type="button"
@@ -334,6 +356,18 @@ function TopBar({ onMenu, menuOpen, onNavigate }) {
 
       {!dragging && (
         <div className={styles.topAccount}>
+          {isTrash && (
+            <button
+              type="button"
+              className={`${styles.topAction} ${styles.topActionTrash}`}
+              aria-label="Empty Trash"
+              onClick={() => setEmptyDialogOpen(true)}
+              disabled={emptyBusy}
+            >
+              <EmptyTrashIcon />
+              <span className={styles.actionLabel}>Empty Trash</span>
+            </button>
+          )}
           <AccountMenu onNavigate={onNavigate} variant="top" />
         </div>
       )}
@@ -362,6 +396,18 @@ function TopBar({ onMenu, menuOpen, onNavigate }) {
           onCreate={handleCreateFolder}
         />
       )}
+      <ConfirmDialog
+        open={emptyDialogOpen}
+        title="Empty Trash"
+        message="Permanently delete all items in Trash? This can't be undone."
+        confirmLabel="Empty Trash"
+        cancelLabel="Cancel"
+        busy={emptyBusy}
+        onConfirm={handleEmptyTrash}
+        onCancel={() => {
+          if (!emptyBusy) setEmptyDialogOpen(false);
+        }}
+      />
     </header>
   );
 }

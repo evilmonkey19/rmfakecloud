@@ -81,6 +81,18 @@ export function TrashIcon(props) {
   );
 }
 
+
+export function EmptyTrashIcon(props) {
+  return (
+    <Svg {...props}>
+      <path d="M4 6.5h16" />
+      <path d="M9 6.5V4.5h6v2" />
+      <path d="M6.2 6.5l.7 12.3a1.6 1.6 0 0 0 1.6 1.5h7a1.6 1.6 0 0 0 1.6-1.5l.7-12.3" />
+      <path d="M9.5 10.5l5 5M14.5 10.5l-5 5" />
+    </Svg>
+  );
+}
+
 export function NotebookPlusIcon(props) {
   return (
     <Svg {...props}>

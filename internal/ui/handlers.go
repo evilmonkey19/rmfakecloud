@@ -372,7 +372,47 @@ func (app *ReactAppWrapper) deleteDocument(c *gin.Context) {
 	err := backend.DeleteDocument(uid, docid)
 	if err != nil {
 		badReq(c, err.Error())
+		return
 	}
+	backend.Sync(uid)
+	c.Status(http.StatusOK)
+}
+
+func (app *ReactAppWrapper) trashDocument(c *gin.Context) {
+	uid := userID(c)
+	docid := c.Param("docid")
+	backend := app.getBackend(c)
+
+	if err := backend.TrashDocument(uid, docid); err != nil {
+		badReq(c, err.Error())
+		return
+	}
+	backend.Sync(uid)
+	c.Status(http.StatusOK)
+}
+
+func (app *ReactAppWrapper) restoreDocument(c *gin.Context) {
+	uid := userID(c)
+	docid := c.Param("docid")
+	backend := app.getBackend(c)
+
+	if err := backend.RestoreDocument(uid, docid); err != nil {
+		badReq(c, err.Error())
+		return
+	}
+	backend.Sync(uid)
+	c.Status(http.StatusOK)
+}
+
+func (app *ReactAppWrapper) emptyTrash(c *gin.Context) {
+	uid := userID(c)
+	backend := app.getBackend(c)
+
+	if err := backend.EmptyTrash(uid); err != nil {
+		badReq(c, err.Error())
+		return
+	}
+	backend.Sync(uid)
 	c.Status(http.StatusOK)
 }
 

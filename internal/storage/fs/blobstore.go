@@ -173,20 +173,6 @@ func (fs *FileSystemStorage) Export(uid, docid string) (r io.ReadCloser, err err
 	return reader, err
 }
 
-// DeleteBlobDocument deletes blob document
-func (fs *FileSystemStorage) DeleteBlobDocument(uid, docID string) (err error) {
-	tree, err := fs.GetCachedTree(uid)
-	if err != nil {
-		return nil
-	}
-
-	blobStorage := fs.BlobStorage(uid)
-
-	return updateTree(tree, blobStorage, func(t *models.HashTree) error {
-		return tree.Remove(docID)
-	})
-}
-
 // CreateBlobFolder creates a new folder
 func (fs *FileSystemStorage) CreateBlobFolder(uid, foldername, parent string) (doc *storage.Document, err error) {
 	return fs.CreateBlobFolderWithTags(uid, foldername, parent, nil)

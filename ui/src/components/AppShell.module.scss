@@ -285,6 +285,28 @@
   top: 50%;
   transform: translateY(-50%);
   z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.topActionTrash {
+  height: 44px;
+  padding: 0 10px;
+  color: #211e1c;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+
+  svg {
+    width: 25px;
+    height: 25px;
+  }
+
+  &:disabled {
+    color: #211e1c;
+    opacity: 1;
+    cursor: default;
+  }
 }
 
 .menuItem {
@@ -500,6 +522,11 @@
 
   .topAccount {
     right: 56px;
+    gap: 2px;
+  }
+
+  .topActionTrash {
+    padding: 0 8px;
   }
 
   .accountTop .accountButton {

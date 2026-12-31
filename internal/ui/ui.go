@@ -35,6 +35,9 @@ type backend interface {
 	UpdateDocumentTags(uid string, ids []string, add, remove []string) (err error)
 	DuplicateDocuments(uid string, ids []string) (created []string, err error)
 	DeleteDocument(uid, docID string) (err error)
+	TrashDocument(uid, docID string) (err error)
+	RestoreDocument(uid, docID string) (err error)
+	EmptyTrash(uid string) (err error)
 	Sync(uid string)
 }
 type codeGenerator interface {
@@ -64,6 +67,9 @@ type blobHandler interface {
 	UpdateBlobDocumentTags(uid string, ids []string, add, remove []string) (err error)
 	DuplicateBlobDocuments(uid string, ids []string) (created []string, err error)
 	DeleteBlobDocument(uid, docID string) (err error)
+	TrashBlobDocument(uid, docID string) (err error)
+	RestoreBlobDocument(uid, docID string) (err error)
+	EmptyBlobTrash(uid string) (err error)
 	CreateBlobFolder(uid, name, parent string) (doc *storage.Document, err error)
 	CreateBlobFolderWithTags(uid, name, parent string, tags []string) (doc *storage.Document, err error)
 	CreateBlobNotebook(uid, name, parent string) (doc *storage.Document, err error)

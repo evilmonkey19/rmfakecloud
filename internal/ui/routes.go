@@ -81,6 +81,9 @@ func (app *ReactAppWrapper) RegisterRoutes(router *gin.Engine) {
 
 	//move, rename
 	auth.DELETE("documents/:docid", app.deleteDocument)
+	auth.POST("documents/:docid/trash", app.trashDocument)
+	auth.POST("documents/:docid/restore", app.restoreDocument)
+	auth.POST("trash/empty", app.emptyTrash)
 	auth.PUT("documents", app.updateDocument)
 	auth.POST("documents/move", app.moveDocuments)
 	auth.POST("documents/favorite", app.favoriteDocuments)

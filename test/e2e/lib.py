@@ -16,9 +16,11 @@ or, for tests that need direct Playwright page control:
 """
 import atexit
 import os
+import ssl
 import sys
 from contextlib import asynccontextmanager
 
+import httpx
 from playwright.async_api import async_playwright
 
 _failures = []
@@ -73,6 +75,18 @@ def _context_args(base_url, viewport=None):
             }
         ]
     return args
+
+
+
+
+def http_client(base_url):
+    """Return an httpx.Client that trusts RMF_CERT/RMF_KEY when set."""
+    ctx = ssl.create_default_context()
+    cert = os.environ.get("RMF_CERT")
+    key = os.environ.get("RMF_KEY")
+    if cert and key:
+        ctx.load_cert_chain(cert, key)
+    return httpx.Client(base_url=base_url.rstrip("/"), timeout=30.0, verify=ctx)
 
 
 class Session:
