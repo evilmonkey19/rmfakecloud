@@ -160,6 +160,26 @@ class ApiServices {
       return r.json();
     });
   }
+  documentThumbnail(id, page) {
+    return fetch(
+      `${constants.ROOT_URL}/documents/${encodeURIComponent(id)}/thumbnail?page=${encodeURIComponent(page)}`,
+      { method: "GET", headers: this.header() }
+    ).then((r) => {
+      handleError(r);
+      return r.json();
+    });
+  }
+  updateDocumentOpened(id, page, keepalive = false) {
+    return fetch(`${constants.ROOT_URL}/documents/${encodeURIComponent(id)}/opened`, {
+      method: "PUT",
+      headers: this.header(),
+      body: JSON.stringify({ page }),
+      keepalive,
+    }).then((r) => {
+      if (!r.ok) return handleError(r);
+      return null;
+    });
+  }
   getCode() {
     return fetch(`${constants.ROOT_URL}/newcode`, {
       method: "GET",

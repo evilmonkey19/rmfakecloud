@@ -349,6 +349,7 @@ func finishSVG(b *svgBuilder, opts Options) ([]byte, error) {
 	fmt.Fprintf(&out, `<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" role="img" aria-label="Page" style="text-rendering:geometricPrecision">`, PageWidth, height, PageWidth, height)
 	out.WriteString(`<style>`)
 	fmt.Fprintf(&out, `@font-face{font-family:'RM Sans';src:url('%sinter.ttf') format('truetype');font-weight:100 900;font-style:normal}`+"\n", base)
+	fmt.Fprintf(&out, `@font-face{font-family:'RM Sans';src:url('%sinter-italic.ttf') format('truetype');font-weight:100 900;font-style:italic}`+"\n", base)
 	fmt.Fprintf(&out, `@font-face{font-family:'RM Serif';src:url('%splayfair-display.ttf') format('truetype');font-weight:400;font-style:normal}`+"\n", base)
 	out.WriteString(`</style>`)
 	if !opts.Transparent {

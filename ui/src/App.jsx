@@ -25,6 +25,7 @@ import { LibraryProvider } from "./library/store";
 import { ImportProvider } from "./library/import";
 import { OrganizeProvider } from "./library/organize";
 import DevPage from "./pages/DevPage";
+import ViewerPage from "./pages/Viewer";
 
 import "react-toastify/dist/ReactToastify.css";
 
@@ -51,6 +52,7 @@ function AppContent() {
       <Route path="/login" component={Login} />
       <PrivateRoute path="/connect" component={Connect} />
       <PrivateRoute path="/pair" component={Connect} />
+      <PrivateRoute exact path="/doc/:id" component={ViewerPage} />
       <PrivateRoute path="/" component={ShellRoutes} />
       <Route component={NoMatch} />
     </Switch>

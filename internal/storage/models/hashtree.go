@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"sort"
 	"strconv"
 
@@ -80,15 +81,37 @@ func LoadTree(cacheFile string) (*HashTree, error) {
 	return &tree, nil
 }
 
-// Save saves
+// Save saves the cached tree atomically so concurrent readers never see a
+// partially written JSON file.
 func (t *HashTree) Save(cacheFile string) error {
 	log.Println("Writing cache: ", cacheFile)
 	b, err := json.MarshalIndent(t, "", "")
 	if err != nil {
 		return err
 	}
-	err = os.WriteFile(cacheFile, b, 0644)
-	return err
+	tmp, err := os.CreateTemp(filepath.Dir(cacheFile), ".tree-*")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	if _, err := tmp.Write(b); err != nil {
+		tmp.Close()
+		os.Remove(tmpName)
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		os.Remove(tmpName)
+		return err
+	}
+	if err := os.Chmod(tmpName, 0644); err != nil {
+		os.Remove(tmpName)
+		return err
+	}
+	if err := os.Rename(tmpName, cacheFile); err != nil {
+		os.Remove(tmpName)
+		return err
+	}
+	return nil
 }
 
 func parseEntry(line string) (*HashEntry, error) {

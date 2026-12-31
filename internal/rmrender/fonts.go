@@ -9,7 +9,7 @@ import (
 	"golang.org/x/image/math/fixed"
 )
 
-//go:embed fonts/inter.ttf fonts/playfair-display.ttf
+//go:embed fonts/inter.ttf fonts/inter-italic.ttf fonts/playfair-display.ttf
 var fontFS embed.FS
 
 // FontFile returns the bytes of a bundled font served to the browser too, so
@@ -44,7 +44,7 @@ func loadFonts() *fontSet {
 
 // measureString returns the advance width of s in device units (the same
 // coordinate system as the SVG viewBox).
-func measureString(serif bool, size float64, s string) float64 {
+func advanceString(serif bool, size float64, s string) float64 {
 	if s == "" {
 		return 0
 	}
@@ -71,4 +71,14 @@ func measureString(serif bool, size float64, s string) float64 {
 		total += adv
 	}
 	return float64(total) / 64
+}
+
+// measureString returns the advance width of s in device units (the same
+// coordinate system as the SVG viewBox).
+func measureString(serif bool, size float64, s string) float64 {
+	width := advanceString(serif, size, s)
+	if !serif {
+		width *= sansWrapScale
+	}
+	return width
 }

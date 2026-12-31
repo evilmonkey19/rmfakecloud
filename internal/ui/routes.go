@@ -99,6 +99,7 @@ func (app *ReactAppWrapper) RegisterRoutes(router *gin.Engine) {
 	auth.GET("documents/:docid/pages/:pageid", app.getPageSVG)
 	auth.GET("documents/:docid/payload", app.getDocumentPayload)
 	auth.GET("documents/:docid/thumbnail", app.getDocumentThumbnail)
+	auth.PUT("documents/:docid/opened", app.updateDocumentOpened)
 	// tags
 	auth.PUT("documents/:docid/tags", app.setDocumentTags)
 	auth.PUT("documents/:docid/pages/:pageid/tags", app.setPageTags)
@@ -137,7 +138,7 @@ func (app *ReactAppWrapper) RegisterRoutes(router *gin.Engine) {
 
 func (app *ReactAppWrapper) serveFont(c *gin.Context) {
 	name := strings.TrimPrefix(c.Param("filepath"), "/")
-	if name != "inter.ttf" && name != "playfair-display.ttf" {
+	if name != "inter.ttf" && name != "inter-italic.ttf" && name != "playfair-display.ttf" {
 		c.Status(http.StatusNotFound)
 		return
 	}
