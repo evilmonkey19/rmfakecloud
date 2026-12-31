@@ -4,7 +4,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"mime"
 	"net/http"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/ddvk/rmfakecloud/internal/common"
@@ -470,14 +473,9 @@ func (app *ReactAppWrapper) updateUser(c *gin.Context) {
 		return
 	}
 	user, err := app.userStorer.GetUser(req.ID)
-	if err != nil {
+	if err != nil || user == nil {
 		log.Error(err)
-		c.AbortWithStatus(http.StatusInternalServerError)
-		return
-	}
-
-	if user == nil {
-		c.AbortWithStatusJSON(http.StatusNotFound, "Invalid user")
+		badReq(c, "user not found")
 		return
 	}
 	if req.NewPassword != "" {
@@ -499,7 +497,7 @@ func (app *ReactAppWrapper) deleteUser(c *gin.Context) {
 	uid := c.Param(useridParam)
 	if uid == userID(c) {
 		log.Error("can't remove current user ")
-		c.AbortWithStatus(http.StatusInternalServerError)
+		badReq(c, "you cannot delete your own account")
 		return
 	}
 	err := app.userStorer.RemoveUser(uid)
@@ -519,11 +517,24 @@ func (app *ReactAppWrapper) createUser(c *gin.Context) {
 		return
 	}
 
-	user, err := model.NewUser(req.ID, req.NewPassword)
+	req.ID = strings.TrimSpace(req.ID)
+	if strings.TrimSpace(req.Email) == "" {
+		badReq(c, "email is required")
+		return
+	}
+	if existing, err := app.userStorer.GetUser(req.ID); err == nil && existing != nil {
+		badReq(c, "user already exists")
+		return
+	}
 
+	user, err := model.NewUser(req.ID, req.NewPassword)
 	if err != nil {
 		log.Error("can't create ", err)
 		c.AbortWithStatus(http.StatusInternalServerError)
+		return
+	}
+	if user.ID == "" || user.ID != req.ID {
+		badReq(c, "user ID may only contain letters, numbers, and . @ _ -")
 		return
 	}
 	user.Email = req.Email
@@ -537,6 +548,83 @@ func (app *ReactAppWrapper) createUser(c *gin.Context) {
 	c.Status(http.StatusCreated)
 }
 
+type integrationResponse struct {
+	model.IntegrationConfig
+	HasPassword    bool `json:"HasPassword"`
+	HasAccesstoken bool `json:"HasAccesstoken"`
+}
+
+func sanitizeIntegration(int model.IntegrationConfig) integrationResponse {
+	view := int
+	view.Password = ""
+	view.Accesstoken = ""
+	return integrationResponse{
+		IntegrationConfig: view,
+		HasPassword:       int.Password != "",
+		HasAccesstoken:    int.Accesstoken != "",
+	}
+}
+
+var supportedIntegrationProviders = map[string]bool{
+	integrations.WebdavProvider:  true,
+	integrations.FtpProvider:     true,
+	integrations.DropboxProvider: true,
+	integrations.LocalfsProvider: true,
+	integrations.WebhookProvider: true,
+	integrations.IcsProvider:     true,
+}
+
+func requireIntegrationURL(field, raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return field + " is required"
+	}
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return field + " must be a valid http(s) URL"
+	}
+	return ""
+}
+
+func validateIntegration(in *model.IntegrationConfig, requireName bool) string {
+	in.Name = strings.TrimSpace(in.Name)
+	in.Provider = strings.TrimSpace(in.Provider)
+	if requireName && in.Name == "" {
+		return "name is required"
+	}
+	if !supportedIntegrationProviders[in.Provider] {
+		return "unsupported provider"
+	}
+	switch in.Provider {
+	case integrations.WebdavProvider:
+		if msg := requireIntegrationURL("address", in.Address); msg != "" {
+			return msg
+		}
+	case integrations.FtpProvider:
+		if strings.TrimSpace(in.Address) == "" {
+			return "address is required"
+		}
+	case integrations.IcsProvider:
+		if msg := requireIntegrationURL("ICS URL", in.Address); msg != "" {
+			return msg
+		}
+	case integrations.WebhookProvider:
+		if msg := requireIntegrationURL("endpoint", in.Endpoint); msg != "" {
+			return msg
+		}
+	case integrations.DropboxProvider:
+		if strings.TrimSpace(in.Accesstoken) == "" {
+			return "access token is required"
+		}
+	case integrations.LocalfsProvider:
+		in.Path = strings.TrimSpace(in.Path)
+		if in.Path == "" {
+			return "path is required"
+		}
+	}
+	return ""
+}
+
 func (app *ReactAppWrapper) listIntegrations(c *gin.Context) {
 	uid := userID(c)
 
@@ -547,7 +635,11 @@ func (app *ReactAppWrapper) listIntegrations(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, user.Integrations)
+	result := make([]integrationResponse, 0, len(user.Integrations))
+	for _, int := range user.Integrations {
+		result = append(result, sanitizeIntegration(int))
+	}
+	c.JSON(http.StatusOK, result)
 }
 
 func warnLocalfsEdition(c *gin.Context, int *model.IntegrationConfig) {
@@ -566,6 +658,11 @@ func (app *ReactAppWrapper) createIntegration(c *gin.Context) {
 	if err := c.ShouldBindJSON(&int); err != nil {
 		log.Error(err)
 		badReq(c, err.Error())
+		return
+	}
+
+	if msg := validateIntegration(&int, true); msg != "" {
+		badReq(c, msg)
 		return
 	}
 
@@ -595,7 +692,7 @@ func (app *ReactAppWrapper) createIntegration(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, int)
+	c.JSON(http.StatusOK, sanitizeIntegration(int))
 }
 
 func (app *ReactAppWrapper) getIntegration(c *gin.Context) {
@@ -612,7 +709,7 @@ func (app *ReactAppWrapper) getIntegration(c *gin.Context) {
 
 	for _, integration := range user.Integrations {
 		if integration.ID == intid {
-			c.JSON(http.StatusOK, integration)
+			c.JSON(http.StatusOK, sanitizeIntegration(integration))
 			return
 		}
 	}
@@ -628,11 +725,6 @@ func (app *ReactAppWrapper) updateIntegration(c *gin.Context) {
 		return
 	}
 
-	if int.Provider == integrations.LocalfsProvider {
-		warnLocalfsEdition(c, &int)
-		return
-	}
-
 	uid := userID(c)
 
 	intid := common.ParamS(intIDParam, c)
@@ -644,25 +736,96 @@ func (app *ReactAppWrapper) updateIntegration(c *gin.Context) {
 		return
 	}
 
-	for idx, integration := range user.Integrations {
-		if integration.ID == intid {
-			int.ID = integration.ID
-			user.Integrations[idx] = int
-
-			err = app.userStorer.UpdateUser(user)
-
-			if err != nil {
-				log.Error("error updating user", err)
-				c.AbortWithStatus(http.StatusInternalServerError)
-				return
-			}
-
-			c.JSON(http.StatusOK, int)
+	for idx, existing := range user.Integrations {
+		if existing.ID != intid {
+			continue
+		}
+		int.ID = existing.ID
+		if int.Provider == integrations.LocalfsProvider {
+			warnLocalfsEdition(c, &int)
 			return
 		}
+		if strings.TrimSpace(int.Password) == "" && existing.Provider == int.Provider {
+			int.Password = existing.Password
+		}
+		if strings.TrimSpace(int.Accesstoken) == "" && existing.Provider == int.Provider {
+			int.Accesstoken = existing.Accesstoken
+		}
+		if msg := validateIntegration(&int, true); msg != "" {
+			badReq(c, msg)
+			return
+		}
+		user.Integrations[idx] = int
+
+		err = app.userStorer.UpdateUser(user)
+
+		if err != nil {
+			log.Error("error updating user", err)
+			c.AbortWithStatus(http.StatusInternalServerError)
+			return
+		}
+
+		c.JSON(http.StatusOK, sanitizeIntegration(int))
+		return
 	}
 
 	c.AbortWithStatus(http.StatusNotFound)
+}
+
+func (app *ReactAppWrapper) testIntegration(c *gin.Context) {
+	cfg := model.IntegrationConfig{}
+	if err := c.ShouldBindJSON(&cfg); err != nil {
+		log.Error(err)
+		badReq(c, err.Error())
+		return
+	}
+
+	if cfg.ID != "" {
+		if user, err := app.userStorer.GetUser(userID(c)); err == nil {
+			for _, existing := range user.Integrations {
+				if existing.ID != cfg.ID {
+					continue
+				}
+				if cfg.Provider == "" {
+					cfg.Provider = existing.Provider
+				}
+				if cfg.Name == "" {
+					cfg.Name = existing.Name
+				}
+				if cfg.Username == "" {
+					cfg.Username = existing.Username
+				}
+				if cfg.Password == "" {
+					cfg.Password = existing.Password
+				}
+				if cfg.Address == "" {
+					cfg.Address = existing.Address
+				}
+				if cfg.Accesstoken == "" {
+					cfg.Accesstoken = existing.Accesstoken
+				}
+				if cfg.Path == "" {
+					cfg.Path = existing.Path
+				}
+				if cfg.Endpoint == "" {
+					cfg.Endpoint = existing.Endpoint
+				}
+				break
+			}
+		}
+	}
+
+	if msg := validateIntegration(&cfg, false); msg != "" {
+		badReq(c, msg)
+		return
+	}
+
+	start := time.Now()
+	if err := integrations.TestConnection(cfg); err != nil {
+		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"ok": false, "error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "latencyMs": time.Since(start).Milliseconds()})
 }
 
 func (app *ReactAppWrapper) deleteIntegration(c *gin.Context) {
@@ -705,7 +868,7 @@ func (app *ReactAppWrapper) exploreIntegration(c *gin.Context) {
 	integrationProvider, err := integrations.GetStorageIntegrationProvider(app.userStorer, uid, integrationID)
 	if err != nil {
 		log.Error(err)
-		c.AbortWithStatus(http.StatusInternalServerError)
+		c.AbortWithStatusJSON(http.StatusInternalServerError, viewmodel.NewErrorResponse(err.Error()))
 		return
 	}
 
@@ -717,7 +880,7 @@ func (app *ReactAppWrapper) exploreIntegration(c *gin.Context) {
 	response, err := integrationProvider.List(folder, 2)
 	if err != nil {
 		log.Error(err)
-		c.AbortWithStatus(http.StatusInternalServerError)
+		c.AbortWithStatusJSON(http.StatusInternalServerError, viewmodel.NewErrorResponse(err.Error()))
 		return
 	}
 
@@ -732,7 +895,7 @@ func (app *ReactAppWrapper) getMetadataIntegration(c *gin.Context) {
 	integrationProvider, err := integrations.GetStorageIntegrationProvider(app.userStorer, uid, integrationID)
 	if err != nil {
 		log.Error(err)
-		c.AbortWithStatus(http.StatusInternalServerError)
+		c.AbortWithStatusJSON(http.StatusInternalServerError, viewmodel.NewErrorResponse(err.Error()))
 		return
 	}
 
@@ -741,7 +904,7 @@ func (app *ReactAppWrapper) getMetadataIntegration(c *gin.Context) {
 	response, err := integrationProvider.GetMetadata(fileid)
 	if err != nil {
 		log.Error(err)
-		c.AbortWithStatus(http.StatusInternalServerError)
+		c.AbortWithStatusJSON(http.StatusInternalServerError, viewmodel.NewErrorResponse(err.Error()))
 		return
 	}
 
@@ -756,22 +919,34 @@ func (app *ReactAppWrapper) downloadThroughIntegration(c *gin.Context) {
 	integrationProvider, err := integrations.GetStorageIntegrationProvider(app.userStorer, uid, integrationID)
 	if err != nil {
 		log.Error(err)
-		c.AbortWithStatus(http.StatusInternalServerError)
+		c.AbortWithStatusJSON(http.StatusInternalServerError, viewmodel.NewErrorResponse(err.Error()))
 		return
 	}
 
 	fileid := common.ParamS("path", c)
 
+	var filename, contentType string
+	if meta, metaErr := integrationProvider.GetMetadata(fileid); metaErr == nil && meta != nil {
+		filename = meta.Name
+		contentType = meta.SourceFileType
+	}
+
 	response, size, err := integrationProvider.Download(fileid)
 	if err != nil {
 		log.Error(err)
-		c.AbortWithStatus(http.StatusInternalServerError)
+		c.AbortWithStatusJSON(http.StatusInternalServerError, viewmodel.NewErrorResponse(err.Error()))
 		return
 	}
 
 	defer response.Close()
 
-	c.DataFromReader(http.StatusOK, size, "", response, nil)
+	if filename != "" {
+		c.Header("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": filename}))
+	}
+	if contentType != "" {
+		c.Header("Content-Type", contentType)
+	}
+	c.DataFromReader(http.StatusOK, size, contentType, response, nil)
 }
 
 func (app *ReactAppWrapper) screenshareJoinActive(c *gin.Context) {
@@ -895,4 +1070,3 @@ func (app *ReactAppWrapper) screenshareDeleteRoom(c *gin.Context) {
 	app.roomManager.DeleteAllForUser(uid)
 	c.Status(http.StatusNoContent)
 }
-

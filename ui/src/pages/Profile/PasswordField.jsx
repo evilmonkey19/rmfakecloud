@@ -1,44 +1,41 @@
-import React, { useState, useRef, useEffect } from "react";
-import { Form, InputGroup, Button } from "react-bootstrap";
-import { FaEye } from "react-icons/fa";
+import { useState } from "react";
+import styles from "../Settings.module.scss";
 
-function PasswordField(props) {
-  const [inputType, setInputType] = useState("password");
-  const [inputCursorPosition, setInputCursorPosition] = useState(0);
-  const inputEl = useRef(null);
-
-  function showHide(e) {
-    e.preventDefault();
-    e.stopPropagation();
-    setInputType(inputType === "text" ? "password" : "text");
-    inputEl.current.focus();
-  }
-
-  useEffect(() => {
-    const init = () => {
-      inputEl.current.selectionStart = inputCursorPosition;
-    };
-    init();
-  }, [inputType, inputCursorPosition]);
-
-  function saveCursorPosition(e) {
-    setInputCursorPosition(e.target.selectionStart);
-  }
+export default function PasswordField({
+  id,
+  name,
+  value,
+  onChange,
+  placeholder,
+  autoComplete = "new-password",
+  ariaInvalid,
+  ariaDescribedBy,
+}) {
+  const [visible, setVisible] = useState(false);
 
   return (
-    <InputGroup className="mb-3">
-      <Form.Control
-        type={inputType}
-        {...props}
-        ref={inputEl}
-        onBlur={saveCursorPosition}
-        autoComplete="new-password"
+    <div className={styles.inputWithButton}>
+      <input
+        id={id}
+        className={styles.input}
+        name={name}
+        type={visible ? "text" : "password"}
+        value={value}
+        onChange={onChange}
+        placeholder={placeholder}
+        autoComplete={autoComplete}
+        aria-invalid={ariaInvalid}
+        aria-describedby={ariaDescribedBy}
       />
-      <Button onClick={showHide}>
-        <FaEye />
-      </Button>
-    </InputGroup>
+      <button
+        type="button"
+        className={styles.toggleButton}
+        aria-label={visible ? "Hide password" : "Show password"}
+        aria-pressed={visible}
+        onClick={() => setVisible((v) => !v)}
+      >
+        {visible ? "Hide" : "Show"}
+      </button>
+    </div>
   );
 }
-
-export default PasswordField;

@@ -2,6 +2,7 @@ package integrations
 
 import (
 	"bytes"
+	"fmt"
 	"io"
 	"os"
 	"path"
@@ -14,7 +15,8 @@ import (
 )
 
 type FTPIntegration struct {
-	client *goftp.Client
+	client  *goftp.Client
+	initErr error
 }
 
 func newFTP(i model.IntegrationConfig) *FTPIntegration {
@@ -41,12 +43,22 @@ func newFTP(i model.IntegrationConfig) *FTPIntegration {
 	client, err := goftp.DialConfig(config, strings.TrimPrefix(i.Address, "ftp://"))
 	if err != nil {
 		logrus.Errorf("An error occurred creating FTP client: %v\n", err)
-		return nil
+		return &FTPIntegration{initErr: err}
 	}
 
 	return &FTPIntegration{
-		client,
+		client: client,
 	}
+}
+
+func (g *FTPIntegration) ready() error {
+	if g == nil || g.client == nil {
+		if g != nil && g.initErr != nil {
+			return g.initErr
+		}
+		return fmt.Errorf("cannot connect to FTP server")
+	}
+	return nil
 }
 
 func (g *FTPIntegration) GetMetadata(fileID string) (*messages.IntegrationMetadata, error) {
@@ -69,6 +81,9 @@ func (g *FTPIntegration) GetMetadata(fileID string) (*messages.IntegrationMetada
 }
 
 func (g *FTPIntegration) List(folder string, depth int) (*messages.IntegrationFolder, error) {
+	if err := g.ready(); err != nil {
+		return nil, err
+	}
 	response := messages.NewIntegrationFolder(folder, "")
 
 	if folder == rootFolder {
@@ -93,6 +108,9 @@ func (g *FTPIntegration) List(folder string, depth int) (*messages.IntegrationFo
 }
 
 func (g *FTPIntegration) Download(fileID string) (io.ReadCloser, int64, error) {
+	if err := g.ready(); err != nil {
+		return nil, 0, err
+	}
 	decoded, err := decodeName(fileID)
 	if err != nil {
 		return nil, 0, err
@@ -114,6 +132,9 @@ func (g *FTPIntegration) Download(fileID string) (io.ReadCloser, int64, error) {
 }
 
 func (g *FTPIntegration) Upload(folderID, name, fileType string, reader io.ReadCloser) (id string, err error) {
+	if err := g.ready(); err != nil {
+		return "", err
+	}
 	folder := "/"
 	if folderID != rootFolder {
 		folder, err = decodeName(folderID)
