@@ -16,7 +16,6 @@ import (
 	"github.com/ddvk/rmfakecloud/internal/common"
 	"github.com/ddvk/rmfakecloud/internal/config"
 	"github.com/ddvk/rmfakecloud/internal/storage"
-	"github.com/ddvk/rmfakecloud/internal/storage/exporter"
 	"github.com/ddvk/rmfakecloud/internal/storage/models"
 	log "github.com/sirupsen/logrus"
 )
@@ -151,7 +150,7 @@ func (fs *FileSystemStorage) ExportRmDoc(uid, docid string) (io.ReadCloser, erro
 	return reader, nil
 }
 
-// Export exports a document
+// Export exports a document as a PDF (notebooks, PDFs and epubs, v3/v5/v6).
 func (fs *FileSystemStorage) Export(uid, docid string) (r io.ReadCloser, err error) {
 	tree, err := fs.GetCachedTree(uid)
 	if err != nil {
@@ -162,22 +161,11 @@ func (fs *FileSystemStorage) Export(uid, docid string) (r io.ReadCloser, err err
 		return nil, err
 	}
 	ls := fs.BlobStorage(uid)
-
-	archive, err := models.ArchiveFromHashDoc(doc, ls)
+	exportDoc, err := buildExportDocument(docid, doc, ls)
 	if err != nil {
 		return nil, err
 	}
-	reader, writer := io.Pipe()
-	go func() {
-		err = exporter.RenderRmapi(archive, writer)
-		if err != nil {
-			log.Error(err)
-			writer.Close()
-			return
-		}
-		writer.Close()
-	}()
-	return reader, err
+	return renderExportPDF(exportDoc)
 }
 
 // CreateBlobFolder creates a new folder

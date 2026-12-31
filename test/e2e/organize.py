@@ -250,7 +250,7 @@ async def main():
             menu_labels = await menu.get_by_role("menuitem").all_inner_texts()
             expected_labels = ["Favorite", "Rename", "Move", "Duplicate", "Tag", "Export", "Move to trash"]
             labels_ok = all(any(label.strip() == want for label in menu_labels) for want in expected_labels)
-            export_disabled = await menu.get_by_role("menuitem", name="Export", exact=True).is_disabled()
+            export_enabled = not await menu.get_by_role("menuitem", name="Export", exact=True).is_disabled()
             await menu.get_by_role("menuitem", name="Rename", exact=True).click()
             rename_dialog = page.get_by_role("dialog")
             await rename_dialog.wait_for()
@@ -284,13 +284,13 @@ async def main():
             check(
                 "org.menu",
                 labels_ok
-                and export_disabled
+                and export_enabled
                 and shift_f10_ok
                 and more_ok
                 and tagged
                 and tag_reload
                 and await rename_dialog.count() == 0,
-                f"labels={menu_labels} export_disabled={export_disabled} shift={shift_f10_ok} more={more_ok} tag={tagged}/{tag_reload}",
+                f"labels={menu_labels} export_enabled={export_enabled} shift={shift_f10_ok} more={more_ok} tag={tagged}/{tag_reload}",
             )
 
             # ---------- org.move ----------

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"path"
 	"strings"
 	"testing"
 
@@ -308,5 +309,42 @@ func TestDuplicateDocumentAndFolder(t *testing.T) {
 		if !strings.HasPrefix(f.EntryName, childCopy.EntryName) {
 			t.Fatalf("child copy entry name not re-prefixed: %s", f.EntryName)
 		}
+	}
+}
+
+func TestOrganizeMutationsWriteDocumentIndex(t *testing.T) {
+	fs, uid := newOrganizeStorage(t)
+	folder, err := fs.CreateBlobFolder(uid, "Destination", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := newTestDoc(t, fs, uid, "Original")
+	addUnknownFields(t, fs, uid, doc)
+	if err := fs.MoveBlobDocuments(uid, []string{doc}, folder.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := fs.UpdateBlobDocument(uid, doc, "Renamed", folder.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := fs.SetBlobDocumentsPinned(uid, []string{doc}, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := fs.UpdateBlobDocumentTags(uid, []string{doc}, []string{"Work"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	// Drop the cached tree so it is rebuilt from the root index and blobs.
+	if err := os.Remove(path.Join(fs.getUserPath(uid), cachedTreeName)); err != nil {
+		t.Fatal(err)
+	}
+	tree := assertTreeValid(t, fs, uid)
+	rebuilt, err := tree.FindDoc(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rebuilt.Files) == 0 || rebuilt.DocumentName != "Renamed" || rebuilt.Parent != folder.ID || !rebuilt.Pinned {
+		t.Fatalf("rebuilt doc=%+v files=%d", rebuilt.MetadataFile, len(rebuilt.Files))
+	}
+	if got := rawField(t, fs, uid, doc, "metadata", "futureField"); got != `{"keep":true}` {
+		t.Fatalf("unknown metadata field lost: %s", got)
 	}
 }

@@ -242,6 +242,16 @@ export function ExportIcon(props) {
   );
 }
 
+export function DownloadIcon(props) {
+  return (
+    <Svg {...props}>
+      <path d="M12 2.8v12.4" />
+      <path d="M7.3 10.5L12 15.2l4.7-4.7" />
+      <path d="M2.3 13.4v4.8A2.4 2.4 0 0 0 4.7 20.6h14.6a2.4 2.4 0 0 0 2.4-2.4v-4.8" />
+    </Svg>
+  );
+}
+
 export function MoreIcon(props) {
   return (
     <Svg {...props} strokeWidth="2.4">

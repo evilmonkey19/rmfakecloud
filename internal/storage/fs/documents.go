@@ -1,6 +1,7 @@
 package fs
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -15,8 +16,8 @@ import (
 
 	"github.com/ddvk/rmfakecloud/internal/common"
 	"github.com/ddvk/rmfakecloud/internal/config"
+	"github.com/ddvk/rmfakecloud/internal/docexport"
 	"github.com/ddvk/rmfakecloud/internal/storage"
-	"github.com/ddvk/rmfakecloud/internal/storage/exporter"
 )
 
 // DefaultTrashDir name of the trash dir
@@ -77,20 +78,10 @@ func (fs *FileSystemStorage) ExportDocument(uid, id, outputType string, exportOp
 		return os.Open(outputFilePath)
 	}
 
-	size := rawStat.Size()
-	arch := &exporter.MyArchive{}
-	zipFile, err := os.Open(zipFilePath)
+	_ = rawStat
+	doc, err := buildExportDocumentFromZip(zipFilePath, sanitizedID)
 	if err != nil {
 		return nil, err
-	}
-	defer zipFile.Close()
-	err = arch.Read(zipFile, size)
-	if err != nil {
-		return nil, err
-	}
-
-	if arch.Payload != nil {
-		arch.PayloadReader = exporter.NewSeekCloser(arch.Payload)
 	}
 
 	outputFile, err := os.Create(outputFilePath)
@@ -98,8 +89,10 @@ func (fs *FileSystemStorage) ExportDocument(uid, id, outputType string, exportOp
 		return nil, err
 	}
 
-	err = exporter.RenderRmapi(arch, outputFile)
+	rng := docexport.Range{From: 0, To: len(doc.Pages) - 1}
+	err = doc.RenderPDF(context.Background(), rng, outputFile, nil)
 	if err != nil {
+		outputFile.Close()
 		return nil, err
 	}
 

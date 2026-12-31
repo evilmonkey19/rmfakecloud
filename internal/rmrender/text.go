@@ -8,6 +8,8 @@ import (
 )
 
 const (
+	// BodyFontSize is the typed body text size in device units.
+	BodyFontSize = bodyFontSize
 	// The official app leaves a little padding inside the text frame. The
 	// RootTextBlock coordinates are relative to the page centre.
 	textOffsetX = 103.0
@@ -225,7 +227,44 @@ func writeStyledRun(out *strings.Builder, text, attrs string, serif, italic bool
 	flush()
 }
 
-func layoutTextV6(out *strings.Builder, t *rm6.TextData, b *svgBuilder) float64 {
+// TextSpan is a run of typed text with the same inline style.
+type TextSpan struct {
+	Text   string
+	Bold   bool
+	Italic bool
+}
+
+// Checkbox describes a typed checklist box, if any.
+type Checkbox struct {
+	X, Y, W, H float64
+	Checked    bool
+}
+
+// TextLine is one laid-out line of typed text in page coordinates.
+type TextLine struct {
+	X         float64
+	Baseline  float64
+	FontSize  float64
+	Serif     bool
+	BaseBold  bool
+	Spans     []TextSpan
+	Marker    string
+	MarkerX   float64
+	Checkbox  *Checkbox
+	StrokeCol bool
+}
+
+type builtText struct {
+	lines  []TextLine
+	bottom float64
+	finalY float64
+}
+
+func buildTextLines(t *rm6.TextData) builtText {
+	var out builtText
+	if t == nil {
+		return out
+	}
 	td := t.BuildTextDocument()
 	blockX := float64(PageWidth)/2 + t.PosX + textOffsetX
 	y := t.PosY + textOffsetY
@@ -239,14 +278,14 @@ func layoutTextV6(out *strings.Builder, t *rm6.TextData, b *svgBuilder) float64 
 		fontSize := bodyFontSize
 		lineHeight := bodyLineHeight
 		baselineOffset := bodyBaseline
-		baseWeight := "400"
+		baseBold := false
 		if serif {
 			fontSize = headingFontSize
 			lineHeight = headingLineH
 			baselineOffset = headingBaseline
 		}
 		if style == rm6.ParagraphBold {
-			baseWeight = "700"
+			baseBold = true
 		}
 		indent := 0.0
 		marker := ""
@@ -277,71 +316,109 @@ func layoutTextV6(out *strings.Builder, t *rm6.TextData, b *svgBuilder) float64 
 			y += lineHeight + blankParagraphGap
 			continue
 		}
-		family := sansFamily
-		if serif {
-			family = serifFamily
-		}
 		for li, line := range lines {
 			lineTop := y
 			baseline := lineTop + baselineOffset
+			tl := TextLine{
+				X:        blockX + indent,
+				Baseline: baseline,
+				FontSize: fontSize,
+				Serif:    serif,
+				BaseBold: baseBold,
+			}
 			if li == 0 {
 				if marker != "" {
 					mx := blockX + 8
 					if style == rm6.ParagraphBullet2 {
 						mx = blockX + 34
 					}
-					fmt.Fprintf(out, `<text x="%s" y="%s" font-family="%s" font-size="%s" fill="#000000">%s</text>`,
-						fnum(mx), fnum(baseline), sansFamily, fnum(bodyFontSize), xmlEsc(marker))
+					tl.Marker = marker
+					tl.MarkerX = mx
 				}
 				if checkbox {
-					bx := blockX + 2
-					by := lineTop + (lineHeight-20)/2
-					fmt.Fprintf(out, `<rect x="%s" y="%s" width="20" height="20" rx="2" fill="none" stroke="#000000" stroke-width="2"/>`,
-						fnum(bx), fnum(by))
-					if checked {
-						fmt.Fprintf(out, `<path d="M%s %s L%s %s L%s %s" fill="none" stroke="#000000" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`,
-							fnum(bx+4), fnum(by+10), fnum(bx+8), fnum(by+14), fnum(bx+16), fnum(by+5))
+					tl.Checkbox = &Checkbox{
+						X:       blockX + 2,
+						Y:       lineTop + (lineHeight-20)/2,
+						W:       20,
+						H:       20,
+						Checked: checked,
 					}
 				}
 			}
-			textX := blockX + indent
-			if serif {
-				textX += headingOffsetX
-			}
-			var textLine strings.Builder
-			pendingDx := 0.0
-			pendingDy := 0.0
 			for _, run := range line {
 				if run.Text == "" {
 					continue
 				}
-				attrs := ""
-				if run.Bold || baseWeight == "700" {
-					attrs += ` font-weight="700"`
-				} else if run.Italic {
-					attrs += fmt.Sprintf(` font-weight="%d"`, italicWeight)
-				}
-				if run.Italic {
-					attrs += ` font-style="italic"`
-				}
-				writeStyledRun(&textLine, run.Text, attrs, serif, run.Italic, fontSize, &pendingDx, &pendingDy)
+				tl.Spans = append(tl.Spans, TextSpan{Text: run.Text, Bold: run.Bold, Italic: run.Italic})
 			}
-			if textLine.Len() > 0 {
-				// Headings are slightly tracked in by the official serif layout;
-				// matching it keeps the title width and column alignment exact.
-				attrs := ""
-				style := fmt.Sprintf(` font-weight="%d"`, bodyWeight)
-				if serif {
-					attrs += fmt.Sprintf(` letter-spacing="%s"`, fnum(headingTrack))
-					style = fmt.Sprintf(` stroke="#000000" stroke-width="%s" stroke-linejoin="round"`, fnum(headingStroke))
-				}
-				fmt.Fprintf(out, `<text x="%s" y="%s" font-family="%s" font-size="%s" fill="#000000"%s%s xml:space="preserve">%s</text>`,
-					fnum(textX), fnum(baseline), family, fnum(fontSize), style, attrs, textLine.String())
+			out.lines = append(out.lines, tl)
+			if baseline+8 > out.bottom {
+				out.bottom = baseline + 8
 			}
-			b.grow(baseline + 8)
 			y += lineHeight
 		}
 		y += paragraphGap
 	}
-	return y
+	out.finalY = y
+	return out
+}
+
+func layoutTextV6(out *strings.Builder, t *rm6.TextData, b *svgBuilder) float64 {
+	built := buildTextLines(t)
+	for _, line := range built.lines {
+		family := sansFamily
+		if line.Serif {
+			family = serifFamily
+		}
+		if line.Marker != "" {
+			fmt.Fprintf(out, `<text x="%s" y="%s" font-family="%s" font-size="%s" fill="#000000">%s</text>`,
+				fnum(line.MarkerX), fnum(line.Baseline), sansFamily, fnum(bodyFontSize), xmlEsc(line.Marker))
+		}
+		if line.Checkbox != nil {
+			bx := line.Checkbox.X
+			by := line.Checkbox.Y
+			fmt.Fprintf(out, `<rect x="%s" y="%s" width="%s" height="%s" rx="2" fill="none" stroke="#000000" stroke-width="2"/>`,
+				fnum(bx), fnum(by), fnum(line.Checkbox.W), fnum(line.Checkbox.H))
+			if line.Checkbox.Checked {
+				fmt.Fprintf(out, `<path d="M%s %s L%s %s L%s %s" fill="none" stroke="#000000" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`,
+					fnum(bx+4), fnum(by+10), fnum(bx+8), fnum(by+14), fnum(bx+16), fnum(by+5))
+			}
+		}
+		textX := line.X
+		if line.Serif {
+			textX += headingOffsetX
+		}
+		var textLine strings.Builder
+		pendingDx := 0.0
+		pendingDy := 0.0
+		for _, run := range line.Spans {
+			if run.Text == "" {
+				continue
+			}
+			attrs := ""
+			if run.Bold || line.BaseBold {
+				attrs += ` font-weight="700"`
+			} else if run.Italic {
+				attrs += fmt.Sprintf(` font-weight="%d"`, italicWeight)
+			}
+			if run.Italic {
+				attrs += ` font-style="italic"`
+			}
+			writeStyledRun(&textLine, run.Text, attrs, line.Serif, run.Italic, line.FontSize, &pendingDx, &pendingDy)
+		}
+		if textLine.Len() > 0 {
+			// Headings are slightly tracked in by the official serif layout;
+			// matching it keeps the title width and column alignment exact.
+			attrs := ""
+			style := fmt.Sprintf(` font-weight="%d"`, bodyWeight)
+			if line.Serif {
+				attrs += fmt.Sprintf(` letter-spacing="%s"`, fnum(headingTrack))
+				style = fmt.Sprintf(` stroke="#000000" stroke-width="%s" stroke-linejoin="round"`, fnum(headingStroke))
+			}
+			fmt.Fprintf(out, `<text x="%s" y="%s" font-family="%s" font-size="%s" fill="#000000"%s%s xml:space="preserve">%s</text>`,
+				fnum(textX), fnum(line.Baseline), family, fnum(line.FontSize), style, attrs, textLine.String())
+		}
+		b.grow(line.Baseline + 8)
+	}
+	return built.finalY
 }
