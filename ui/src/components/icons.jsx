@@ -147,6 +147,14 @@ export function MenuIcon(props) {
   );
 }
 
+export function PlusIcon(props) {
+  return (
+    <Svg {...props}>
+      <path d="M12 4v16M4 12h16" />
+    </Svg>
+  );
+}
+
 export function CloseIcon(props) {
   return (
     <Svg {...props}>

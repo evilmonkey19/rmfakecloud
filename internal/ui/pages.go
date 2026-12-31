@@ -204,13 +204,23 @@ func (app *ReactAppWrapper) buildAPIPage(ctx *pageContext, p docview.Page) apiPa
 		ThumbnailURL: "/ui/api/documents/" + escapedDoc + "/thumbnail?page=" + strconv.Itoa(p.Index+1),
 	}
 	if isPDFLike(ctx.content.FileType) {
-		pdfPage := p.Index + 1
-		if p.Redir != nil && *p.Redir >= 0 {
-			pdfPage = *p.Redir + 1
+		if pdfPage, ok := pagePDFNumber(ctx.content, p); ok {
+			ap.PDFPage = &pdfPage
 		}
-		ap.PDFPage = &pdfPage
 	}
 	return ap
+}
+
+// pagePDFNumber returns the one-based PDF page for a PDF-backed page. Pages
+// added to a PDF or ebook are note pages without a redir entry.
+func pagePDFNumber(content *docview.Content, p docview.Page) (int, bool) {
+	if p.Redir != nil && *p.Redir >= 0 {
+		return *p.Redir + 1, true
+	}
+	if content.FormatVersion < 2 {
+		return p.Index + 1, true
+	}
+	return 0, false
 }
 
 func (app *ReactAppWrapper) listDocumentPages(c *gin.Context) {
@@ -421,14 +431,18 @@ func (app *ReactAppWrapper) getDocumentThumbnail(c *gin.Context) {
 	if payload != nil {
 		payloadHash = payload.Hash
 	}
-	pdfPage := page.Index + 1
-	if page.Redir != nil && *page.Redir >= 0 {
-		pdfPage = *page.Redir + 1
+	pdfPage := 0
+	hasPDF := false
+	if num, ok := pagePDFNumber(ctx.content, page); ok {
+		pdfPage, hasPDF = num, true
 	}
 	escapedDoc := url.PathEscape(ctx.docid)
 	kind := "pdf"
 	if payloadKind == "epub" {
 		kind = "epub"
+	}
+	if !hasPDF {
+		kind = "note"
 	}
 	resp := apiThumbPDF{
 		Kind:       kind,
@@ -442,7 +456,7 @@ func (app *ReactAppWrapper) getDocumentThumbnail(c *gin.Context) {
 		InkURL:     ap.SVGURL,
 		HasInk:     ap.HasInk,
 	}
-	etag := sha256Hex(ctx.contentHash + "|" + payloadHash + "|" + rmHash + "|" + strconv.Itoa(pdfPage))
+	etag := sha256Hex(ctx.contentHash + "|" + payloadHash + "|" + rmHash + "|" + strconv.Itoa(pdfPage) + "|" + kind)
 	c.Header("Cache-Control", immutableCache)
 	writeETagBody(c, etag, "application/json; charset=utf-8", mustJSON(resp))
 }
