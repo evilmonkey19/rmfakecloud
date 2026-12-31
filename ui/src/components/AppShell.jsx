@@ -196,6 +196,86 @@ function nextEntryName(base, entries, parentId, type) {
   return base;
 }
 
+function SearchBar() {
+  const history = useHistory();
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  const q = params.get("q") || "";
+  const [value, setValue] = useState(q);
+  const inputRef = useRef(null);
+
+  useEffect(() => {
+    setValue(q);
+  }, [q]);
+
+  useEffect(() => {
+    const focus = (select) => {
+      inputRef.current?.focus();
+      if (select) inputRef.current?.select();
+    };
+    const timer = window.setTimeout(() => focus(false), 0);
+    const onFocus = () => focus(true);
+    window.addEventListener("rm-search-focus", onFocus);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("rm-search-focus", onFocus);
+    };
+  }, []);
+
+  const update = (next) => {
+    setValue(next);
+    const nextParams = new URLSearchParams(location.search);
+    if (next) nextParams.set("q", next);
+    else nextParams.delete("q");
+    const search = nextParams.toString();
+    history.replace({
+      pathname: "/search",
+      search: search ? `?${search}` : "",
+      state: location.state,
+    });
+  };
+
+  const close = () => {
+    const from =
+      location.state && typeof location.state.from === "string"
+        ? location.state.from
+        : "/";
+    history.push(from);
+  };
+
+  return (
+    <header className={styles.searchBar} role="search">
+      <input
+        ref={inputRef}
+        className={styles.searchInput}
+        type="search"
+        aria-label="Search"
+        autoFocus
+        placeholder="Search"
+        value={value}
+        onChange={(event) => update(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            event.stopPropagation();
+            close();
+          }
+        }}
+        autoComplete="off"
+        spellCheck="false"
+      />
+      <button
+        type="button"
+        className={styles.searchClose}
+        aria-label="Close search"
+        onClick={close}
+      >
+        <CloseIcon size={30} />
+      </button>
+    </header>
+  );
+}
+
 function TopBar({ onMenu, menuOpen, onNavigate }) {
   const history = useHistory();
   const location = useLocation();
@@ -287,6 +367,10 @@ function TopBar({ onMenu, menuOpen, onNavigate }) {
     }
   };
 
+  if (location.pathname.startsWith("/search")) {
+    return <SearchBar />;
+  }
+
   return (
     <header className={styles.topBar}>
       <button
@@ -376,7 +460,16 @@ function TopBar({ onMenu, menuOpen, onNavigate }) {
         type="button"
         className={styles.searchButton}
         aria-label="Search"
-        onClick={() => history.push("/search")}
+        onClick={() => {
+          if (location.pathname.startsWith("/doc/")) {
+            window.dispatchEvent(new CustomEvent("rm-doc-search-open"));
+            return;
+          }
+          history.push({
+            pathname: "/search",
+            state: { from: location.pathname + location.search },
+          });
+        }}
       >
         <SearchIcon size={24} />
       </button>
@@ -417,14 +510,67 @@ export default function AppShell({ children }) {
   const location = useLocation();
   const { selectedIds } = useLibrary();
   const { dropProps, dropOverId } = useOrganize();
+  const history = useHistory();
   const closeDrawer = () => setDrawerOpen(false);
   const selectionActive = selectedIds.length > 0;
   const myFilesDropProps = dropProps("");
   const myFilesDrop = dropOverId === "";
+  const isSearch = location.pathname.startsWith("/search");
+  const isDocument = location.pathname.startsWith("/doc/");
 
   useEffect(() => {
     setDrawerOpen(false);
   }, [location.pathname]);
+
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      const target = event.target;
+      const typing =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable);
+      const modifier = event.metaKey || event.ctrlKey;
+      if (modifier && !event.altKey && (event.key === "f" || event.key === "F")) {
+        event.preventDefault();
+        if (isDocument) {
+          window.dispatchEvent(new CustomEvent("rm-doc-search-open"));
+        } else if (isSearch) {
+          window.dispatchEvent(new CustomEvent("rm-search-focus"));
+        } else {
+          history.push({
+            pathname: "/search",
+            state: { from: location.pathname + location.search },
+          });
+        }
+        return;
+      }
+      if (event.key === "/" && !typing && !modifier && !event.altKey) {
+        event.preventDefault();
+        if (isDocument) {
+          window.dispatchEvent(new CustomEvent("rm-doc-search-open"));
+        } else if (isSearch) {
+          window.dispatchEvent(new CustomEvent("rm-search-focus"));
+        } else {
+          history.push({
+            pathname: "/search",
+            state: { from: location.pathname + location.search },
+          });
+        }
+        return;
+      }
+      if (event.key === "Escape" && isSearch) {
+        const from =
+          location.state && typeof location.state.from === "string"
+            ? location.state.from
+            : "/";
+        history.push(from);
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [history, isDocument, isSearch, location.pathname, location.search, location.state]);
 
   useEffect(() => {
     if (!drawerOpen) return undefined;
@@ -541,7 +687,10 @@ export default function AppShell({ children }) {
         {!selectionActive && (
           <TopBar onMenu={() => setDrawerOpen((value) => !value)} menuOpen={drawerOpen} onNavigate={closeDrawer} />
         )}
-        <main id="main-content" className={styles.content}>
+        <main
+          id="main-content"
+          className={`${styles.content}${isSearch ? ` ${styles.contentSearch}` : ""}`}
+        >
           {children}
         </main>
       </div>

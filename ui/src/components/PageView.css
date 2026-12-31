@@ -80,3 +80,12 @@
   height: auto;
   display: block;
 }
+
+.pageview-search-mark {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  border-radius: 2px;
+  background: rgba(255, 214, 0, 0.46);
+  box-shadow: 0 0 0 1px rgba(184, 134, 0, 0.35);
+}

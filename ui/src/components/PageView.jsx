@@ -4,13 +4,21 @@ import "./PageView.css";
 
 const API = "/ui/api";
 
-export default function PageView({ doc, page = 1, width = "100%", className = "" }) {
+export default function PageView({
+  doc,
+  page = 1,
+  width = "100%",
+  className = "",
+  searchQuery = "",
+  searchMarks = [],
+}) {
   const docId = typeof doc === "string" ? doc : doc?.id;
   const pageNumber = Number(page) || 1;
   const containerRef = useRef(null);
   const [visible, setVisible] = useState(false);
   const [containerWidth, setContainerWidth] = useState(0);
   const [state, setState] = useState({ status: "idle" });
+  const [svgMarks, setSvgMarks] = useState([]);
 
   useEffect(() => {
     if (!docId) return;
@@ -112,6 +120,57 @@ export default function PageView({ doc, page = 1, width = "100%", className = ""
     };
   }, [visible, docId, pageNumber]);
 
+  useEffect(() => {
+    const root = containerRef.current;
+    if (!root) return undefined;
+    const query = (searchQuery || "").trim();
+    if (!query || state.status !== "ready" || state.kind !== "svg") {
+      setSvgMarks([]);
+      return undefined;
+    }
+    const fold = (value) =>
+      String(value || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase();
+    const wanted = fold(query);
+    let frame = 0;
+    let timer = 0;
+    const compute = () => {
+      const svg = root.querySelector(".pageview-svg svg");
+      if (!svg) {
+        setSvgMarks([]);
+        return;
+      }
+      const base = root.getBoundingClientRect();
+      const rects = [];
+      svg.querySelectorAll("text").forEach((node) => {
+        if (!fold(node.textContent || "").includes(wanted)) return;
+        const box = node.getBoundingClientRect();
+        if (box.width <= 0 || box.height <= 0) return;
+        rects.push({
+          x: box.left - base.left,
+          y: box.top - base.top,
+          w: box.width,
+          h: box.height,
+        });
+      });
+      setSvgMarks(rects);
+    };
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(compute);
+    };
+    schedule();
+    timer = window.setTimeout(compute, 120);
+    window.addEventListener("resize", schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+      window.removeEventListener("resize", schedule);
+    };
+  }, [state, searchQuery, pageNumber]);
+
   const style = {
     width: typeof width === "number" ? `${width}px` : width,
   };
@@ -175,6 +234,34 @@ export default function PageView({ doc, page = 1, width = "100%", className = ""
           </a>
         </div>
       )}
+      {state.status === "ready" && state.kind === "svg" &&
+        svgMarks.map((mark, index) => (
+          <span
+            key={`${index}-${Math.round(mark.x)}-${Math.round(mark.y)}`}
+            className="pageview-search-mark"
+            data-search-mark="true"
+            style={{
+              left: `${mark.x}px`,
+              top: `${mark.y}px`,
+              width: `${mark.w}px`,
+              height: `${mark.h}px`,
+            }}
+          />
+        ))}
+      {state.status === "ready" && state.kind === "pdf" &&
+        (searchMarks || []).map((mark, index) => (
+          <span
+            key={`pdf-${index}`}
+            className="pageview-search-mark"
+            data-search-mark="true"
+            style={{
+              left: `${mark.x * 100}%`,
+              top: `${mark.y * 100}%`,
+              width: `${mark.w * 100}%`,
+              height: `${mark.h * 100}%`,
+            }}
+          />
+        ))}
     </div>
   );
 }

@@ -252,6 +252,14 @@ export function MoreIcon(props) {
   );
 }
 
+export function ChevronUpIcon(props) {
+  return (
+    <Svg {...props}>
+      <path d="M5 15l7-7 7 7" />
+    </Svg>
+  );
+}
+
 export function ChevronRightIcon(props) {
   return (
     <Svg {...props}>
