@@ -158,6 +158,36 @@ class ApiServices {
     });
   }
 
+  setDocumentTags(id, tags) {
+    return fetch(`${constants.ROOT_URL}/documents/${encodeURIComponent(id)}/tags`, {
+      method: "PUT",
+      headers: this.header(),
+      body: JSON.stringify({ tags }),
+    }).then((r) => handleError(r));
+  }
+  setPageTags(docId, pageId, tags) {
+    return fetch(
+      `${constants.ROOT_URL}/documents/${encodeURIComponent(docId)}/pages/${encodeURIComponent(pageId)}/tags`,
+      {
+        method: "PUT",
+        headers: this.header(),
+        body: JSON.stringify({ tags }),
+      }
+    ).then((r) => handleError(r));
+  }
+  renameTag(oldName, newName) {
+    return fetch(`${constants.ROOT_URL}/tags/${encodeURIComponent(oldName)}`, {
+      method: "PUT",
+      headers: this.header(),
+      body: JSON.stringify({ name: newName }),
+    }).then((r) => handleError(r));
+  }
+  deleteTag(name) {
+    return fetch(`${constants.ROOT_URL}/tags/${encodeURIComponent(name)}`, {
+      method: "DELETE",
+      headers: this.header(),
+    }).then((r) => handleError(r));
+  }
   deleteDocument(id) {
     return fetch(`${constants.ROOT_URL}/documents/${encodeURIComponent(id)}`, {
       method: "DELETE",

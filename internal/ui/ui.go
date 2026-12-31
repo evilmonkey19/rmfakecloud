@@ -38,6 +38,10 @@ type backend interface {
 	TrashDocument(uid, docID string) (err error)
 	RestoreDocument(uid, docID string) (err error)
 	EmptyTrash(uid string) (err error)
+	SetDocumentTags(uid, docID string, tags []string) error
+	SetPageTags(uid, docID, pageID string, tags []string) error
+	RenameTag(uid, oldName, newName string) error
+	DeleteTag(uid, name string) error
 	Sync(uid string)
 }
 type codeGenerator interface {
@@ -74,6 +78,10 @@ type blobHandler interface {
 	CreateBlobFolderWithTags(uid, name, parent string, tags []string) (doc *storage.Document, err error)
 	CreateBlobNotebook(uid, name, parent string) (doc *storage.Document, err error)
 	AppendBlobPage(uid, docID string) (pageID string, pageNumber int, pageCount int, err error)
+	SetBlobDocTags(uid, docID string, tags []string) error
+	SetBlobPageTags(uid, docID, pageID string, tags []string) error
+	RenameBlobTag(uid, oldName, newName string) error
+	DeleteBlobTag(uid, name string) error
 	Export(uid, docid string) (io.ReadCloser, error)
 	ExportRmDoc(uid, docid string) (io.ReadCloser, error)
 }

@@ -59,6 +59,7 @@ const LibraryContext = createContext(null);
 
 export function LibraryProvider({ children }) {
   const [entries, setEntries] = useState([]);
+  const [pages, setPages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [sort, setSort] = useState(readSort);
@@ -73,6 +74,7 @@ export function LibraryProvider({ children }) {
       const data = await apiService.library();
       const list = Array.isArray(data?.entries) ? data.entries : [];
       setEntries(list);
+      setPages(Array.isArray(data?.pages) ? data.pages : []);
       setError(null);
     } catch (err) {
       setError(err?.message || "Could not load library");
@@ -88,6 +90,7 @@ export function LibraryProvider({ children }) {
       .then((data) => {
         if (!alive) return;
         setEntries(Array.isArray(data?.entries) ? data.entries : []);
+        setPages(Array.isArray(data?.pages) ? data.pages : []);
         setError(null);
       })
       .catch((err) => {
@@ -184,6 +187,7 @@ export function LibraryProvider({ children }) {
   const value = useMemo(
     () => ({
       entries,
+      pages,
       byId,
       loading,
       error,
@@ -207,6 +211,7 @@ export function LibraryProvider({ children }) {
     }),
     [
       entries,
+      pages,
       byId,
       loading,
       error,

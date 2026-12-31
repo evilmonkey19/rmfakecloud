@@ -18,12 +18,19 @@ type Page struct {
 	Redir    *int     `json:"redir,omitempty"`
 }
 
+// PageTag is one entry of the .content pageTags array.
+type PageTag struct {
+	Name   string
+	PageID string
+}
+
 // Content is the parsed subset of a reMarkable .content file needed by the UI.
 type Content struct {
 	FileType      string
 	FormatVersion int
 	Pages         []Page
 	DocTags       []string
+	PageTags      []PageTag
 }
 
 func lwwValue(raw json.RawMessage) json.RawMessage {
@@ -138,27 +145,29 @@ func parseTagList(raw json.RawMessage) []string {
 	return out
 }
 
-func parsePageTags(raw json.RawMessage) map[string][]string {
+func parsePageTagList(raw json.RawMessage) (map[string][]string, []PageTag) {
 	result := map[string][]string{}
+	var list []PageTag
 	raw = trim(raw)
 	if len(raw) == 0 || string(raw) == "null" {
-		return result
+		return result, list
 	}
 	var arr []struct {
 		Name   json.RawMessage `json:"name"`
 		PageID json.RawMessage `json:"pageId"`
 	}
 	if err := json.Unmarshal(raw, &arr); err != nil {
-		return result
+		return result, list
 	}
 	for _, t := range arr {
 		name := rawString(t.Name)
 		pageID := rawString(t.PageID)
 		if name != "" && pageID != "" {
 			result[pageID] = append(result[pageID], name)
+			list = append(list, PageTag{Name: name, PageID: pageID})
 		}
 	}
-	return result
+	return result, list
 }
 
 func parseFormatVersion(raw json.RawMessage) int {
@@ -187,7 +196,8 @@ func ParseContent(data []byte) (*Content, error) {
 		FormatVersion: parseFormatVersion(raw.FormatVersion),
 		DocTags:       parseTagList(raw.Tags),
 	}
-	pageTags := parsePageTags(raw.PageTags)
+	pageTags, pageTagList := parsePageTagList(raw.PageTags)
+	c.PageTags = pageTagList
 	cPages := trim(raw.CPages)
 	pagesRaw := trim(raw.Pages)
 	if c.FormatVersion == 0 {

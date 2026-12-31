@@ -27,6 +27,13 @@ const cachedTreeName = ".tree"
 const historyFile = ".root.history"
 const rootBlob = "root"
 
+// fslock.Lock/LockShared fail immediately when another request holds the root
+// history lock, which happens routinely when a library read races a mutation.
+func waitForRootLock() error {
+	time.Sleep(2 * time.Millisecond)
+	return nil
+}
+
 // GetCachedTree returns the cached blob tree for the user
 func (fs *FileSystemStorage) GetCachedTree(uid string) (t *models.HashTree, err error) {
 	blobStorage := &LocalBlobStorage{
@@ -273,7 +280,7 @@ func (fs *FileSystemStorage) LoadBlob(uid, blobid string) (reader io.ReadCloser,
 	log.Debugln("Fullpath:", blobPath)
 	if blobid == rootBlob {
 		historyPath := path.Join(fs.getUserBlobPath(uid), historyFile)
-		lock, err := fslock.LockShared(historyPath)
+		lock, err := fslock.LockSharedBlocking(historyPath, waitForRootLock)
 		if err != nil {
 			log.Error("cannot obtain lock")
 			return nil, 0, 0, "", err
@@ -319,7 +326,7 @@ func (fs *FileSystemStorage) StoreBlob(uid, id string, stream io.Reader, lastGen
 	if id == rootBlob {
 		historyPath := path.Join(fs.getUserBlobPath(uid), historyFile)
 		var lock fslock.Handle
-		lock, err = fslock.Lock(historyPath)
+		lock, err = fslock.LockBlocking(historyPath, waitForRootLock)
 		if err != nil {
 			log.Error("cannot obtain lock")
 			return 0, err
