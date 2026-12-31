@@ -12,6 +12,7 @@ import {
   SORT_OPTIONS,
   useLibrary,
 } from "../../library/store";
+import { DropOverlay, useImport } from "../../library/import";
 import Thumbnail from "./Thumbnail";
 import styles from "./Library.module.scss";
 
@@ -99,13 +100,16 @@ function metaText(entry) {
 }
 
 function FolderTile({ entry }) {
+  const importState = useImport();
+  const dropActive = importState?.dropFolderId === entry.id;
   return (
     <Link
       to={`/folder/${encodeURIComponent(entry.id)}`}
-      className={styles.folderTile}
+      className={`${styles.folderTile}${dropActive ? ` ${styles.folderTileDrop}` : ""}`}
       data-id={entry.id}
       data-type="folder"
       data-name={entry.name}
+      data-drop-folder={entry.id}
     >
       <FolderFilledIcon className={styles.folderIcon} width={22} height={22} />
       <span className={styles.folderName}>{entry.name}</span>
@@ -155,14 +159,17 @@ function DocumentCard({ entry }) {
 }
 
 function ListRow({ entry, kind }) {
+  const importState = useImport();
   if (kind === "folder") {
+    const dropActive = importState?.dropFolderId === entry.id;
     return (
       <Link
         to={`/folder/${encodeURIComponent(entry.id)}`}
-        className={styles.listRow}
+        className={`${styles.listRow}${dropActive ? ` ${styles.listRowDrop}` : ""}`}
         data-id={entry.id}
         data-type="folder"
         data-name={entry.name}
+        data-drop-folder={entry.id}
       >
         <span className={`${styles.listThumb} ${styles.listThumbFolder}`}>
           <FolderFilledIcon className={styles.listFolderIcon} width={26} height={26} />
@@ -365,6 +372,8 @@ function Breadcrumb({ folder, byId }) {
 
 export default function LibraryPage({ mode = "root" }) {
   const library = useLibrary();
+  const importState = useImport();
+  const dragging = Boolean(importState?.dragging);
   const { entries, byId, loading, error, sort, view } = library;
   const params = useParams();
 
@@ -456,15 +465,20 @@ export default function LibraryPage({ mode = "root" }) {
       )}
 
       {!hasItems && !error && (
-        <div className={styles.empty} role="status">
-          {loading ? (
-            <p className={styles.emptyHint}>Loading…</p>
-          ) : (
-            <>
-              <p className={styles.emptyTitle}>{emptyTitle}</p>
-              <p className={styles.emptyHint}>{emptyHint}</p>
-            </>
-          )}
+        <div
+          className={`${styles.dropBody}${dragging ? ` ${styles.dropBodyDragging}` : ""}`}
+        >
+          <div className={styles.empty} role="status">
+            {loading ? (
+              <p className={styles.emptyHint}>Loading…</p>
+            ) : (
+              <>
+                <p className={styles.emptyTitle}>{emptyTitle}</p>
+                <p className={styles.emptyHint}>{emptyHint}</p>
+              </>
+            )}
+          </div>
+          <DropOverlay />
         </div>
       )}
 
@@ -477,34 +491,45 @@ export default function LibraryPage({ mode = "root" }) {
               ))}
             </div>
           )}
-          {documents.length > 0 && (
-            <div className={styles.docGrid} data-testid="doc-grid">
-              {documents.map((entry) =>
-                entry.type === "folder" ? (
-                  <FolderTile key={entry.id} entry={entry} />
-                ) : (
-                  <DocumentCard key={entry.id} entry={entry} />
-                )
-              )}
-            </div>
-          )}
+          <div
+            className={`${styles.dropBody}${dragging ? ` ${styles.dropBodyDragging}` : ""}`}
+          >
+            {documents.length > 0 && (
+              <div className={styles.docGrid} data-testid="doc-grid">
+                {documents.map((entry) =>
+                  entry.type === "folder" ? (
+                    <FolderTile key={entry.id} entry={entry} />
+                  ) : (
+                    <DocumentCard key={entry.id} entry={entry} />
+                  )
+                )}
+              </div>
+            )}
+            <DropOverlay />
+          </div>
         </div>
       )}
 
       {hasItems && view === "list" && (
-        <div className={styles.list} data-testid="file-list">
-          {folders.map((entry) => (
-            <ListRow key={entry.id} entry={entry} kind="folder" />
-          ))}
-          {documents.map((entry) =>
-            entry.type === "folder" ? (
+        <div
+          className={`${styles.dropBody}${dragging ? ` ${styles.dropBodyDragging}` : ""}`}
+        >
+          <div className={styles.list} data-testid="file-list">
+            {folders.map((entry) => (
               <ListRow key={entry.id} entry={entry} kind="folder" />
-            ) : (
-              <ListRow key={entry.id} entry={entry} kind="doc" />
-            )
-          )}
+            ))}
+            {documents.map((entry) =>
+              entry.type === "folder" ? (
+                <ListRow key={entry.id} entry={entry} kind="folder" />
+              ) : (
+                <ListRow key={entry.id} entry={entry} kind="doc" />
+              )
+            )}
+          </div>
+          <DropOverlay />
         </div>
       )}
+
     </section>
   );
 }

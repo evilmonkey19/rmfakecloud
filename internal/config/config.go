@@ -81,12 +81,14 @@ const (
 	envMQTTPort          = "MQTT_PORT"
 	envICEServers        = "ICE_SERVERS"
 	envHashSchemaVersion = "HASH_SCHEMA_VERSION"
+	// envMaxUploadSize optional import size limit in bytes (0 = unlimited)
+	envMaxUploadSize = "RM_MAX_UPLOAD_SIZE"
 )
 
 // Config config
 type Config struct {
-	Port              string
-	StorageURL        string
+	Port       string
+	StorageURL string
 	//only https
 	CloudHost         string
 	DataDir           string
@@ -106,6 +108,7 @@ type Config struct {
 	MQTTPort          string
 	ICEServers        []interface{}
 	HashSchemaVersion string
+	MaxUploadSize     int64
 }
 
 // Verify verify
@@ -265,6 +268,15 @@ func FromEnv() *Config {
 		log.Fatalf("%s must be either '3' or '4', got: %s", envHashSchemaVersion, hashSchemaVersion)
 	}
 
+	var maxUploadSize int64
+	if raw := os.Getenv(envMaxUploadSize); raw != "" {
+		if parsed, err := strconv.ParseInt(raw, 10, 64); err == nil && parsed > 0 {
+			maxUploadSize = parsed
+		} else {
+			log.Warn(envMaxUploadSize, " must be a positive number of bytes")
+		}
+	}
+
 	cfg := Config{
 		Port:              port,
 		StorageURL:        uploadURL,
@@ -284,6 +296,7 @@ func FromEnv() *Config {
 		MQTTPort:          mqttPort,
 		ICEServers:        iceServers,
 		HashSchemaVersion: hashSchemaVersion,
+		MaxUploadSize:     maxUploadSize,
 	}
 	return &cfg
 }
@@ -393,6 +406,8 @@ Emails, smtp:
 	%s	custom HELO (if your email server needs it)
 	%s	override the email's From:
 
+%s	optional import size limit in bytes (default unlimited)
+
 myScript hwr (needs a developer account):
 	%s
 	%s
@@ -414,6 +429,7 @@ myScript hwr (needs a developer account):
 		envHTTPSCookie,
 		envTrustProxy,
 		envHashSchemaVersion,
+		envMaxUploadSize,
 
 		envMQTTPort,
 		envICEServers,

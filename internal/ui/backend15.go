@@ -36,6 +36,10 @@ func (b *backend15) CreateDocument(uid, filename, parent string, stream io.Reade
 	return
 }
 
+func (b *backend15) CreateDocumentWithOptions(uid, filename, parent string, stream io.Reader, opts storage.UploadOptions) (doc *storage.Document, err error) {
+	return b.blobHandler.CreateBlobDocumentWithOptions(uid, filename, parent, stream, opts)
+}
+
 func (b *backend15) UpdateDocument(uid, docID, name, parent string) (err error) {
 	return b.blobHandler.UpdateBlobDocument(uid, docID, name, parent)
 }

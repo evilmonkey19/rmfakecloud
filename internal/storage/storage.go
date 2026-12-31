@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"errors"
 	"io"
 	"time"
 
@@ -8,6 +9,20 @@ import (
 	"github.com/ddvk/rmfakecloud/internal/messages"
 	"github.com/ddvk/rmfakecloud/internal/model"
 )
+
+// Upload errors reported to the web UI so it can explain why an import failed.
+var (
+	ErrUnsupportedType = errors.New("unsupported file type")
+	ErrFileTooLarge    = errors.New("file is too large")
+)
+
+// UploadOptions controls conflict handling and an optional size limit for
+// imports through the web UI. The zero value keeps existing documents and
+// imposes no size limit.
+type UploadOptions struct {
+	Conflict string // "", "ask", "keep" or "replace"
+	MaxSize  int64  // bytes, 0 means unlimited
+}
 
 // ExportOption type of export
 type ExportOption int
@@ -36,6 +51,7 @@ type BlobStorage interface {
 	StoreBlob(uid, blobID string, s io.Reader, matchGeneration int64) (int64, error)
 	LoadBlob(uid, blobID string) (reader io.ReadCloser, gen int64, size int64, crc32c string, err error)
 	CreateBlobDocument(uid, name, parent string, stream io.Reader) (doc *Document, err error)
+	CreateBlobDocumentWithOptions(uid, name, parent string, stream io.Reader, opts UploadOptions) (doc *Document, err error)
 	CreateEmptyRoot(uid string) error
 }
 
