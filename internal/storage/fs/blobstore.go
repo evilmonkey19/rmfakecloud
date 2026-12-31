@@ -247,66 +247,7 @@ func (fs *FileSystemStorage) DeleteBlobDocument(uid, docID string) (err error) {
 
 // CreateBlobFolder creates a new folder
 func (fs *FileSystemStorage) CreateBlobFolder(uid, foldername, parent string) (doc *storage.Document, err error) {
-	docID := uuid.New().String()
-	tree, err := fs.GetCachedTree(uid)
-	if err != nil {
-		return nil, err
-	}
-
-	log.Info("Creating blob folder ", foldername, " parent: ", parent)
-
-	blobStorage := fs.BlobStorage(uid)
-
-	metadata := models.MetadataFile{
-		DocumentName:     foldername,
-		CollectionType:   common.CollectionType,
-		Parent:           parent,
-		Version:          1,
-		CreatedTime:      models.FromTime(time.Now()),
-		LastModified:     models.FromTime(time.Now()),
-		Synced:           true,
-		MetadataModified: true,
-	}
-
-	metadataReader, metahash, size, err := createMetadataFile(metadata)
-	log.Info("meta hash: ", metahash)
-	err = blobStorage.Write(metahash, metadataReader)
-	if err != nil {
-		return nil, err
-	}
-
-	metadataEntry := models.NewHashEntry(metahash, docID+storage.MetadataFileExt, size)
-	hashDoc := models.NewHashDocWithMeta(docID, metadata)
-	err = hashDoc.AddFile(metadataEntry)
-
-	if err != nil {
-		return nil, err
-	}
-	hashDocReader, err := hashDoc.IndexReader()
-	if err != nil {
-		return nil, err
-	}
-
-	err = blobStorage.Write(hashDoc.Hash, hashDocReader)
-	if err != nil {
-		return nil, err
-	}
-
-	err = updateTree(tree, blobStorage, func(t *models.HashTree) error {
-		return t.Add(hashDoc)
-	})
-
-	if err != nil {
-		return nil, err
-	}
-
-	doc = &storage.Document{
-		ID:     docID,
-		Type:   common.CollectionType,
-		Parent: parent,
-		Name:   foldername,
-	}
-	return doc, nil
+	return fs.CreateBlobFolderWithTags(uid, foldername, parent, nil)
 }
 
 func UpdateTree(tree *models.HashTree, storage *LocalBlobStorage, treeMutation func(t *models.HashTree) error) error {

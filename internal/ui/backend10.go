@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"io"
 	"time"
 
@@ -24,21 +25,40 @@ func (d *backend10) Sync(uid string) {
 }
 
 func (d *backend10) CreateFolder(uid, filename, parent string) (doc *storage.Document, err error) {
-	doc, err = d.documentHandler.CreateFolder(uid, filename, parent)
-	if err != nil {
-		return
-	}
+	return d.CreateFolderWithTags(uid, filename, parent, nil)
+}
 
+func (d *backend10) notifyDocAdded(uid string, doc *storage.Document, parent string, entryType common.EntryType) {
 	ntf := hub.DocumentNotification{
 		ID:      doc.ID,
-		Type:    common.CollectionType,
+		Type:    entryType,
 		Version: 1,
 		Parent:  parent,
 		Name:    doc.Name,
 	}
-	log.Info(uiLogger, "created folder", doc.ID)
 	d.hub.Notify(uid, webDevice, ntf, messages.DocAddedEvent)
+}
+
+func (d *backend10) CreateFolderWithTags(uid, filename, parent string, tags []string) (doc *storage.Document, err error) {
+	doc, err = d.documentHandler.CreateFolderWithTags(uid, filename, parent, tags)
+	if err != nil {
+		return
+	}
+	log.Info(uiLogger, "created folder", doc.ID)
+	d.notifyDocAdded(uid, doc, parent, common.CollectionType)
 	return
+}
+
+func (d *backend10) CreateNotebook(uid, name, parent string) (*storage.Document, error) {
+	return nil, errors.New("creating notebooks requires sync version 1.5")
+}
+
+func (d *backend10) AppendNotebookPage(uid, docID string) (string, int, int, error) {
+	return "", 0, 0, errors.New("adding pages requires sync version 1.5")
+}
+
+func (d *backend10) CreateQuickSheet(uid string) (*storage.Document, int, int, error) {
+	return nil, 0, 0, errors.New("quick sheets require sync version 1.5")
 }
 func (d *backend10) CreateDocument(uid, filename, parent string, stream io.Reader) (doc *storage.Document, err error) {
 	doc, err = d.documentHandler.CreateDocument(uid, filename, parent, stream)

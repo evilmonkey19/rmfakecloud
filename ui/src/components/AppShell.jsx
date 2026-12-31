@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, useHistory, useLocation } from "react-router-dom";
 import { toast } from "react-toastify";
 
 import ScreenShareInvite from "./ScreenShareInvite";
+import { NewFolderDialog, NewNotebookDialog } from "./CreateDialogs";
 
 import apiService from "../services/api.service";
+import { useLibrary } from "../library/store";
 import { logout } from "../common/actions";
 import { useAuthState } from "../common/useAuthContext";
 import { usePasscodeResets } from "./PasscodeResets";
@@ -169,101 +171,57 @@ function AccountMenu({ onNavigate, variant }) {
   );
 }
 
-function NewFolderDialog({ open, onClose }) {
-  const [name, setName] = useState("");
-  const [busy, setBusy] = useState(false);
-  const inputRef = useRef(null);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKeyDown = (event) => {
-      if (event.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    const focusId = window.setTimeout(() => inputRef.current?.focus(), 0);
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      window.clearTimeout(focusId);
-    };
-  }, [open, onClose]);
-
-  useEffect(() => {
-    if (!open) {
-      setName("");
-      setBusy(false);
-    }
-  }, [open]);
-
-  if (!open) return null;
-
-  const submit = async (event) => {
-    event.preventDefault();
-    const trimmed = name.trim();
-    if (!trimmed || busy) return;
-    setBusy(true);
-    try {
-      await apiService.createFolder({ name: trimmed, parentId: "" });
-      window.dispatchEvent(new CustomEvent("rm-library-changed"));
-      toast.success(`Created ${trimmed}`);
-      onClose();
-    } catch (error) {
-      toast.error(`Could not create folder: ${error.message || error}`);
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div
-      className={styles.dialogOverlay}
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <div
-        className={styles.dialog}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="new-folder-title"
-      >
-        <h2 id="new-folder-title" className={styles.dialogTitle}>
-          New folder
-        </h2>
-        <form onSubmit={submit}>
-          <label className={styles.dialogLabel} htmlFor="new-folder-name">
-            Folder name
-          </label>
-          <input
-            id="new-folder-name"
-            ref={inputRef}
-            className={styles.textInput}
-            type="text"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            autoComplete="off"
-          />
-          <div className={styles.dialogActions}>
-            <button type="button" className={styles.textButton} onClick={onClose}>
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className={styles.primaryButton}
-              disabled={!name.trim() || busy}
-            >
-              Create
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+function nextEntryName(base, entries, parentId, type) {
+  const taken = new Set(
+    (entries || [])
+      .filter(
+        (entry) =>
+          !entry.trashed &&
+          (entry.parent || "") === parentId &&
+          entry.type === type
+      )
+      .map((entry) => String(entry.name || "").toLowerCase())
   );
+  if (!taken.has(base.toLowerCase())) return base;
+  for (let index = 2; index < 1000; index += 1) {
+    const candidate = `${base} ${index}`;
+    if (!taken.has(candidate.toLowerCase())) return candidate;
+  }
+  return base;
 }
 
 function TopBar({ onMenu, menuOpen, onNavigate }) {
   const history = useHistory();
+  const location = useLocation();
+  const { entries } = useLibrary();
   const fileInputRef = useRef(null);
+  const [notebookDialogOpen, setNotebookDialogOpen] = useState(false);
   const [folderDialogOpen, setFolderDialogOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [quickBusy, setQuickBusy] = useState(false);
+
+  let parentId = "";
+  const folderMatch = location.pathname.match(/^\/folder\/([^/]+)/);
+  if (folderMatch) {
+    try {
+      parentId = decodeURIComponent(folderMatch[1]);
+    } catch (error) {
+      parentId = folderMatch[1];
+    }
+  }
+
+  const existingTags = useMemo(() => {
+    const tags = new Set();
+    for (const entry of entries || []) {
+      for (const tag of entry.tags || []) {
+        if (tag) tags.add(tag);
+      }
+    }
+    return Array.from(tags);
+  }, [entries]);
+
+  const defaultNotebookName = nextEntryName("Notebook", entries, parentId, "notebook");
+  const defaultFolderName = nextEntryName("New folder", entries, parentId, "folder");
 
   const handleImport = async (event) => {
     const files = Array.from(event.target.files || []);
@@ -293,6 +251,35 @@ function TopBar({ onMenu, menuOpen, onNavigate }) {
     }
   };
 
+  const handleCreateNotebook = async (name) => {
+    const created = await apiService.createNotebook({ name, parentId });
+    window.dispatchEvent(new CustomEvent("rm-library-changed"));
+    toast.success(`Created ${name}`);
+    history.push(`/doc/${encodeURIComponent(created.id)}?page=1`);
+  };
+
+  const handleCreateFolder = async (name, tags) => {
+    await apiService.createFolder({ name, parentId, tags });
+    window.dispatchEvent(new CustomEvent("rm-library-changed"));
+    toast.success(`Created ${name}`);
+  };
+
+  const handleQuickSheet = async () => {
+    if (quickBusy) return;
+    setQuickBusy(true);
+    try {
+      const result = await apiService.createQuickSheet();
+      window.dispatchEvent(new CustomEvent("rm-library-changed"));
+      history.push(
+        `/doc/${encodeURIComponent(result.id)}?page=${result.page || 1}`
+      );
+    } catch (error) {
+      toast.error(`Could not create quick sheet: ${error.message || error}`);
+    } finally {
+      setQuickBusy(false);
+    }
+  };
+
   return (
     <header className={styles.topBar}>
       <button
@@ -307,25 +294,38 @@ function TopBar({ onMenu, menuOpen, onNavigate }) {
       </button>
 
       <div className={styles.topActions}>
-        <button type="button" className={styles.topAction} disabled>
+        <button
+          type="button"
+          className={styles.topAction}
+          aria-label="Notebook"
+          onClick={() => setNotebookDialogOpen(true)}
+        >
           <NotebookPlusIcon />
           <span className={styles.actionLabel}>Notebook</span>
         </button>
         <button
           type="button"
           className={styles.topAction}
+          aria-label="Folder"
           onClick={() => setFolderDialogOpen(true)}
         >
           <FolderPlusIcon />
           <span className={styles.actionLabel}>Folder</span>
         </button>
-        <button type="button" className={styles.topAction} disabled>
+        <button
+          type="button"
+          className={styles.topAction}
+          aria-label="Quick sheets"
+          onClick={handleQuickSheet}
+          disabled={quickBusy}
+        >
           <QuickSheetsIcon />
           <span className={styles.actionLabel}>Quick sheets</span>
         </button>
         <button
           type="button"
           className={styles.topAction}
+          aria-label="Import"
           onClick={() => fileInputRef.current?.click()}
           disabled={uploading}
         >
@@ -357,10 +357,21 @@ function TopBar({ onMenu, menuOpen, onNavigate }) {
         <SearchIcon size={24} />
       </button>
 
-      <NewFolderDialog
-        open={folderDialogOpen}
-        onClose={() => setFolderDialogOpen(false)}
-      />
+      {notebookDialogOpen && (
+        <NewNotebookDialog
+          defaultName={defaultNotebookName}
+          onClose={() => setNotebookDialogOpen(false)}
+          onCreate={handleCreateNotebook}
+        />
+      )}
+      {folderDialogOpen && (
+        <NewFolderDialog
+          defaultName={defaultFolderName}
+          existingTags={existingTags}
+          onClose={() => setFolderDialogOpen(false)}
+          onCreate={handleCreateFolder}
+        />
+      )}
     </header>
   );
 }

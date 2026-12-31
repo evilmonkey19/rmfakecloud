@@ -185,6 +185,26 @@ class ApiServices {
       return r.json();
     });
   }
+  createNotebook(data) {
+    return fetch(`${constants.ROOT_URL}/notebooks`, {
+      method: "POST",
+      headers: this.header(),
+      body: JSON.stringify(data),
+    }).then((r) => {
+      handleError(r);
+      return r.json();
+    });
+  }
+  createQuickSheet() {
+    return fetch(`${constants.ROOT_URL}/quicksheets`, {
+      method: "POST",
+      headers: this.header(),
+      body: JSON.stringify({}),
+    }).then((r) => {
+      handleError(r);
+      return r.json();
+    });
+  }
   updateuser(usr) {
     return fetch(`${constants.ROOT_URL}/users`, {
       method: "PUT",

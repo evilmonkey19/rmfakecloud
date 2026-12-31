@@ -25,6 +25,10 @@ type backend interface {
 	Export(uid, doc, exporttype string, opt storage.ExportOption) (stream io.ReadCloser, err error)
 	CreateDocument(uid, name, parent string, stream io.Reader) (doc *storage.Document, err error)
 	CreateFolder(uid, name, parent string) (doc *storage.Document, err error)
+	CreateFolderWithTags(uid, name, parent string, tags []string) (doc *storage.Document, err error)
+	CreateNotebook(uid, name, parent string) (doc *storage.Document, err error)
+	AppendNotebookPage(uid, docID string) (pageID string, pageNumber int, pageCount int, err error)
+	CreateQuickSheet(uid string) (doc *storage.Document, pageNumber int, pageCount int, err error)
 	UpdateDocument(uid, docID, name, parent string) (err error)
 	DeleteDocument(uid, docID string) (err error)
 	Sync(uid string)
@@ -37,6 +41,7 @@ type codeGenerator interface {
 type documentHandler interface {
 	CreateDocument(uid, name, parent string, stream io.Reader) (doc *storage.Document, err error)
 	CreateFolder(uid, name, parent string) (doc *storage.Document, err error)
+	CreateFolderWithTags(uid, name, parent string, tags []string) (doc *storage.Document, err error)
 	GetAllMetadata(uid string) (documents []*messages.RawMetadata, err error)
 	ExportDocument(uid, id, format string, exportOption storage.ExportOption) (stream io.ReadCloser, err error)
 	GetMetadata(uid, id string) (*messages.RawMetadata, error)
@@ -51,6 +56,9 @@ type blobHandler interface {
 	UpdateBlobDocument(uid, docID, name, parent string) (err error)
 	DeleteBlobDocument(uid, docID string) (err error)
 	CreateBlobFolder(uid, name, parent string) (doc *storage.Document, err error)
+	CreateBlobFolderWithTags(uid, name, parent string, tags []string) (doc *storage.Document, err error)
+	CreateBlobNotebook(uid, name, parent string) (doc *storage.Document, err error)
+	AppendBlobPage(uid, docID string) (pageID string, pageNumber int, pageCount int, err error)
 	Export(uid, docid string) (io.ReadCloser, error)
 	ExportRmDoc(uid, docid string) (io.ReadCloser, error)
 }
