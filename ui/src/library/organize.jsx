@@ -22,7 +22,7 @@ const OrganizeContext = createContext(null);
 
 export function OrganizeProvider({ children }) {
   const library = useLibrary();
-  const { byId, clearSelection, reload } = library;
+  const { byId, deselect, reload } = library;
   const history = useHistory();
   const location = useLocation();
 
@@ -92,7 +92,7 @@ export function OrganizeProvider({ children }) {
       if (!items.length) return false;
       const actual = items.filter((entry) => (entry.parent || "") !== parentId);
       if (!actual.length) {
-        if (options.clear !== false) clearSelection();
+        if (options.clear !== false) deselect(items.map((entry) => entry.id));
         return true;
       }
       const parents = new Map(actual.map((entry) => [entry.id, entry.parent || ""]));
@@ -108,7 +108,7 @@ export function OrganizeProvider({ children }) {
           parentId
         );
         await reload();
-        if (options.clear !== false) clearSelection();
+        if (options.clear !== false) deselect(actual.map((entry) => entry.id));
         if (options.showUndo !== false) {
           const message =
             actual.length === 1
@@ -132,7 +132,7 @@ export function OrganizeProvider({ children }) {
         return false;
       }
     },
-    [byId, clearSelection, reload, restoreMove]
+    [byId, deselect, reload, restoreMove]
   );
 
   const trashItems = useCallback(
@@ -180,14 +180,14 @@ export function OrganizeProvider({ children }) {
           parentId: entry.parent || "",
         });
         await reload();
-        clearSelection();
+        deselect([id]);
         toast.success("Renamed");
         return true;
       } catch (error) {
         throw new Error(error.message || "Could not rename");
       }
     },
-    [byId, clearSelection, reload]
+    [byId, deselect, reload]
   );
 
   const duplicateItems = useCallback(
@@ -196,7 +196,7 @@ export function OrganizeProvider({ children }) {
       try {
         await apiService.duplicateDocuments(ids);
         await reload();
-        clearSelection();
+        deselect(ids);
         toast.success(
           ids.length === 1 ? "Duplicated" : `Duplicated ${ids.length} items`
         );
@@ -206,7 +206,7 @@ export function OrganizeProvider({ children }) {
         return false;
       }
     },
-    [clearSelection, reload]
+    [deselect, reload]
   );
 
   const tagItems = useCallback(

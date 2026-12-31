@@ -4,6 +4,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -68,47 +69,41 @@ export function LibraryProvider({ children }) {
   const [search, setSearch] = useState("");
   const [activeTags, setActiveTags] = useState([]);
   const [revision, setRevision] = useState(0);
+  const requestRef = useRef(0);
+  const aliveRef = useRef(true);
 
   const reload = useCallback(async () => {
+    const requestId = requestRef.current + 1;
+    requestRef.current = requestId;
     try {
       const data = await apiService.library();
+      if (!aliveRef.current || requestId !== requestRef.current) return;
       const list = Array.isArray(data?.entries) ? data.entries : [];
       setEntries(list);
       setPages(Array.isArray(data?.pages) ? data.pages : []);
       setError(null);
     } catch (err) {
+      if (!aliveRef.current || requestId !== requestRef.current) return;
       setError(err?.message || "Could not load library");
     } finally {
-      setLoading(false);
+      if (aliveRef.current && requestId === requestRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    let alive = true;
-    apiService
-      .library()
-      .then((data) => {
-        if (!alive) return;
-        setEntries(Array.isArray(data?.entries) ? data.entries : []);
-        setPages(Array.isArray(data?.pages) ? data.pages : []);
-        setError(null);
-      })
-      .catch((err) => {
-        if (!alive) return;
-        setError(err?.message || "Could not load library");
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
+    aliveRef.current = true;
+    reload();
     const onChanged = () => {
       setRevision((value) => value + 1);
     };
     window.addEventListener("rm-library-changed", onChanged);
     return () => {
-      alive = false;
+      aliveRef.current = false;
       window.removeEventListener("rm-library-changed", onChanged);
     };
-  }, []);
+  }, [reload]);
 
   useEffect(() => {
     if (revision === 0) return;
@@ -178,6 +173,19 @@ export function LibraryProvider({ children }) {
     setSelection(new Set());
   }, []);
 
+  const deselect = useCallback((ids) => {
+    if (!ids?.length) return;
+    setSelection((prev) => {
+      if (!prev.size) return prev;
+      const next = new Set(prev);
+      let changed = false;
+      for (const id of ids) {
+        if (next.delete(id)) changed = true;
+      }
+      return changed ? next : prev;
+    });
+  }, []);
+
   const selectAll = useCallback((ids) => {
     setSelection(new Set(ids));
   }, []);
@@ -203,6 +211,7 @@ export function LibraryProvider({ children }) {
       select,
       toggleSelection,
       clearSelection,
+      deselect,
       selectAll,
       search,
       setSearch,
@@ -226,6 +235,7 @@ export function LibraryProvider({ children }) {
       select,
       toggleSelection,
       clearSelection,
+      deselect,
       selectAll,
       search,
       activeTags,
