@@ -19,9 +19,9 @@ import NoMatch from "./pages/404";
 import {
   EntryPlaceholder,
   SearchPlaceholder,
-  TagsPlaceholder,
 } from "./pages/Placeholder";
 import LibraryPage from "./pages/Library";
+import TagsPage from "./pages/Tags";
 import TrashPage from "./pages/Trash";
 import { LibraryProvider } from "./library/store";
 import { ImportProvider } from "./library/import";
@@ -75,7 +75,7 @@ function ShellRoutes() {
                 />
                 <Route path="/folder/:id" render={() => <LibraryPage mode="folder" />} />
                 <Route path="/filter/:filter" render={() => <LibraryPage mode="filter" />} />
-                <Route path="/tags" component={TagsPlaceholder} />
+                <Route path="/tags" component={TagsPage} />
                 <Route path="/trash" component={TrashPage} />
                 <Route path="/search" component={SearchPlaceholder} />
                 <Route path="/doc/:id" render={() => <EntryPlaceholder kind="doc" />} />

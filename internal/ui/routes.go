@@ -97,6 +97,11 @@ func (app *ReactAppWrapper) RegisterRoutes(router *gin.Engine) {
 	auth.GET("documents/:docid/pages/:pageid", app.getPageSVG)
 	auth.GET("documents/:docid/payload", app.getDocumentPayload)
 	auth.GET("documents/:docid/thumbnail", app.getDocumentThumbnail)
+	// tags
+	auth.PUT("documents/:docid/tags", app.setDocumentTags)
+	auth.PUT("documents/:docid/pages/:pageid/tags", app.setPageTags)
+	auth.PUT("tags/:name", app.renameTag)
+	auth.DELETE("tags/:name", app.deleteTag)
 
 	// integrations
 	auth.GET("integrations", app.listIntegrations)

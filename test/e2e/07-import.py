@@ -136,10 +136,17 @@ async def api_delete(page, doc_id):
     )
 
 
-async def wait_done(page, name, timeout=15000):
-    await page.locator(
-        f'[data-import-item][data-name="{name}"][data-status="done"]'
-    ).last.wait_for(timeout=timeout)
+async def wait_done(page, name, timeout=15000, row_index=None):
+    await page.wait_for_function(
+        """([name, index]) => {
+            const rows = Array.from(document.querySelectorAll('[data-import-item]'))
+                .filter((el) => el.dataset.name === name);
+            const row = index === null ? rows[rows.length - 1] : rows[index];
+            return !!row && row.dataset.status === 'done';
+        }""",
+        arg=[name, row_index],
+        timeout=timeout,
+    )
 
 
 async def upload_files(page, paths):
@@ -389,10 +396,9 @@ async def main():
                 dup_row = page.locator(f'[data-import-item][data-name="{dup_pdf.name}"]').last
                 await dup_row.locator('button', has_text="Keep both").wait_for(timeout=10000)
                 conflict_text = await dup_row.inner_text()
+                dup_rows = await page.locator(f'[data-import-item][data-name="{dup_pdf.name}"]').count()
                 await dup_row.get_by_role("button", name="Keep both").click()
-                await page.locator(
-                    f'[data-import-item][data-name="{dup_pdf.name}"][data-status="done"]'
-                ).last.wait_for(timeout=15000)
+                await wait_done(page, dup_pdf.name, 15000, dup_rows - 1)
                 lib = await api_library(page)
                 kept = [e for e in lib["entries"] if e["name"] in (f"{tag}-Dup", f"{tag}-Dup (1)")]
                 keep_ok = (
@@ -403,10 +409,9 @@ async def main():
                 await upload_files(page, [dup_pdf])
                 dup_row2 = page.locator(f'[data-import-item][data-name="{dup_pdf.name}"]').last
                 await dup_row2.locator('button', has_text="Replace").wait_for(timeout=10000)
+                dup_rows2 = await page.locator(f'[data-import-item][data-name="{dup_pdf.name}"]').count()
                 await dup_row2.get_by_role("button", name="Replace").click()
-                await page.locator(
-                    f'[data-import-item][data-name="{dup_pdf.name}"][data-status="done"]'
-                ).last.wait_for(timeout=15000)
+                await wait_done(page, dup_pdf.name, 15000, dup_rows2 - 1)
                 lib = await api_library(page)
                 replaced = [e for e in lib["entries"] if e["name"] in (f"{tag}-Dup", f"{tag}-Dup (1)")]
                 replace_ok = (

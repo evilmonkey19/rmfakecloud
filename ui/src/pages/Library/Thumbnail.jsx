@@ -55,11 +55,12 @@ function renderPdfPage(url, pageNumber) {
   return promise;
 }
 
-export default function Thumbnail({ entry }) {
+export default function Thumbnail({ entry, page }) {
   const { type, lastOpenedPage = 0, pageCount = 0 } = entry;
   const isNotebook = type === "notebook";
-  const requestedPage =
-    type === "pdf"
+  const requestedPage = page
+    ? Math.max(1, Number(page))
+    : type === "pdf"
       ? Math.min(Math.max(lastOpenedPage + 1, 1), Math.max(pageCount, 1))
       : 1;
   const [info, setInfo] = useState(null);
@@ -130,7 +131,7 @@ export default function Thumbnail({ entry }) {
     return (
       <div ref={wrapRef} className={styles.thumb}>
         <img
-          src={thumbUrl(entry, 1)}
+          src={thumbUrl(entry, requestedPage)}
           alt=""
           draggable="false"
           loading="lazy"

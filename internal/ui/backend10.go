@@ -171,6 +171,22 @@ func (d *backend10) DuplicateDocuments(uid string, ids []string) ([]string, erro
 	return nil, errors.New("duplicate is not supported for this sync version")
 }
 
+func (d *backend10) SetDocumentTags(uid, docID string, tags []string) error {
+	return errors.New("tagging requires sync version 1.5")
+}
+
+func (d *backend10) SetPageTags(uid, docID, pageID string, tags []string) error {
+	return errors.New("tagging requires sync version 1.5")
+}
+
+func (d *backend10) RenameTag(uid, oldName, newName string) error {
+	return errors.New("tagging requires sync version 1.5")
+}
+
+func (d *backend10) DeleteTag(uid, name string) error {
+	return errors.New("tagging requires sync version 1.5")
+}
+
 func (d *backend10) DeleteDocument(uid, docID string) (err error) {
 	err = d.documentHandler.RemoveDocument(uid, docID)
 	if err != nil {

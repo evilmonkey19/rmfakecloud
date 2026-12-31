@@ -34,8 +34,24 @@ type libraryEntry struct {
 	ThumbnailVersion string   `json:"thumbnailVersion"`
 }
 
+type libraryPage struct {
+	DocID            string   `json:"docId"`
+	DocName          string   `json:"docName"`
+	DocType          string   `json:"docType"`
+	PageID           string   `json:"pageId"`
+	PageIndex        int      `json:"pageIndex"`
+	PageNumber       int      `json:"pageNumber"`
+	PageCount        int      `json:"pageCount"`
+	Tags             []string `json:"tags"`
+	Pinned           bool     `json:"pinned"`
+	Trashed          bool     `json:"trashed"`
+	Opened           int64    `json:"opened"`
+	ThumbnailVersion string   `json:"thumbnailVersion"`
+}
+
 type libraryResponse struct {
 	Entries []libraryEntry `json:"entries"`
+	Pages   []libraryPage  `json:"pages"`
 }
 
 // rawLibraryMetadata is read directly from the .metadata blob so we keep every
@@ -251,7 +267,7 @@ func entryKind(meta *rawLibraryMetadata, content *docview.Content, doc *models.H
 
 func (b *libraryBuilder) build(uid string, tree *models.HashTree) *libraryResponse {
 	if tree == nil {
-		return &libraryResponse{Entries: []libraryEntry{}}
+		return &libraryResponse{Entries: []libraryEntry{}, Pages: []libraryPage{}}
 	}
 	rootHash := tree.Hash
 	b.mu.Lock()
@@ -262,6 +278,7 @@ func (b *libraryBuilder) build(uid string, tree *models.HashTree) *libraryRespon
 	b.mu.Unlock()
 
 	entries := make([]libraryEntry, 0, len(tree.Docs))
+	allPages := make([]libraryPage, 0)
 	for _, doc := range tree.Docs {
 		if doc == nil || doc.Deleted {
 			continue
@@ -350,7 +367,7 @@ func (b *libraryBuilder) build(uid string, tree *models.HashTree) *libraryRespon
 			thumbVersion = sha256Hex(strings.Join(versionParts, "|"))
 		}
 
-		entries = append(entries, libraryEntry{
+		entry := libraryEntry{
 			ID:               doc.EntryName,
 			Parent:           parent,
 			Name:             name,
@@ -365,7 +382,34 @@ func (b *libraryBuilder) build(uid string, tree *models.HashTree) *libraryRespon
 			Size:             size,
 			Trashed:          parent == "trash" || meta.Deleted,
 			ThumbnailVersion: thumbVersion,
-		})
+		}
+		entries = append(entries, entry)
+		if len(content.PageTags) > 0 {
+			pageTagMap := map[string][]string{}
+			for _, pt := range content.PageTags {
+				pageTagMap[pt.PageID] = append(pageTagMap[pt.PageID], pt.Name)
+			}
+			for _, page := range content.Pages {
+				pageTags := pageTagMap[page.ID]
+				if len(pageTags) == 0 {
+					continue
+				}
+				allPages = append(allPages, libraryPage{
+					DocID:            doc.EntryName,
+					DocName:          name,
+					DocType:          kind,
+					PageID:           page.ID,
+					PageIndex:        page.Index,
+					PageNumber:       page.Index + 1,
+					PageCount:        pageCount,
+					Tags:             pageTags,
+					Pinned:           meta.Pinned,
+					Trashed:          entry.Trashed,
+					Opened:           entry.Opened,
+					ThumbnailVersion: thumbVersion,
+				})
+			}
+		}
 	}
 	// Content of a trashed folder keeps the folder as its parent, so mark
 	// descendants as trashed too and keep them out of every other view.
@@ -406,7 +450,7 @@ func (b *libraryBuilder) build(uid string, tree *models.HashTree) *libraryRespon
 		}
 		return entries[i].ID < entries[j].ID
 	})
-	resp := &libraryResponse{Entries: entries}
+	resp := &libraryResponse{Entries: entries, Pages: allPages}
 	b.mu.Lock()
 	b.responses[uid] = libraryResponseCache{hash: rootHash, response: resp}
 	b.mu.Unlock()

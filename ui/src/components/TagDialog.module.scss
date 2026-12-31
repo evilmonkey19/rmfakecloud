@@ -1,0 +1,153 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tagList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tagChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--rm-selected);
+  color: var(--rm-text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.2;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: #d8d1c2;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--rm-focus);
+    outline-offset: 2px;
+  }
+}
+
+.tagSelected {
+  background: var(--rm-text);
+  color: var(--rm-text-inverse);
+
+  &:hover:not(:disabled) {
+    background: var(--rm-text-secondary);
+  }
+}
+
+.tagCheck {
+  font-size: 12px;
+  line-height: 1;
+}
+
+.newTagButton,
+.createButton {
+  align-self: flex-start;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--rm-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--rm-surface);
+  color: var(--rm-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--rm-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--rm-focus);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+.newTagRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.input {
+  flex: 1 1 auto;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--rm-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--rm-surface);
+  color: var(--rm-text);
+  font: inherit;
+  font-size: 14px;
+
+  &:focus {
+    outline: none;
+    border-color: var(--rm-text-secondary);
+    box-shadow: 0 0 0 2px rgba(55, 50, 47, 0.12);
+  }
+}
+
+.error {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--rm-danger);
+}
+
+.cancel,
+.primary {
+  height: 40px;
+  padding: 0 16px;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--rm-focus);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+}
+
+.cancel {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--rm-text-secondary);
+
+  &:hover:not(:disabled) {
+    background: var(--rm-hover);
+  }
+}
+
+.primary {
+  border: 1px solid var(--rm-text);
+  background: var(--rm-text);
+  color: var(--rm-text-inverse);
+
+  &:hover:not(:disabled) {
+    background: var(--rm-text-secondary);
+  }
+}

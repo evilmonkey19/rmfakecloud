@@ -151,6 +151,22 @@ func (b *backend15) EmptyTrash(uid string) (err error) {
 	return b.blobHandler.EmptyBlobTrash(uid)
 }
 
+func (b *backend15) SetDocumentTags(uid, docID string, tags []string) error {
+	return b.blobHandler.SetBlobDocTags(uid, docID, tags)
+}
+
+func (b *backend15) SetPageTags(uid, docID, pageID string, tags []string) error {
+	return b.blobHandler.SetBlobPageTags(uid, docID, pageID, tags)
+}
+
+func (b *backend15) RenameTag(uid, oldName, newName string) error {
+	return b.blobHandler.RenameBlobTag(uid, oldName, newName)
+}
+
+func (b *backend15) DeleteTag(uid, name string) error {
+	return b.blobHandler.DeleteBlobTag(uid, name)
+}
+
 func (b *backend15) Sync(uid string) {
 	b.h.NotifySync(uid, uuid.NewString())
 }
