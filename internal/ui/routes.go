@@ -12,9 +12,17 @@ import (
 func (app *ReactAppWrapper) RegisterRoutes(router *gin.Engine) {
 	router.StaticFS(app.prefix, app)
 
+	router.GET("/fonts/*filepath", func(c *gin.Context) {
+		c.FileFromFS("/fonts"+c.Param("filepath"), app.fs)
+	})
+
 	router.GET("/favicon.ico", func(c *gin.Context) {
 		c.FileFromFS("/favicon.ico", app.fs)
 	})
+	router.GET("/pdf.worker.min.mjs", func(c *gin.Context) {
+		c.FileFromFS("/pdf.worker.min.mjs", app.fs)
+	})
+
 	router.GET("/robots.txt", func(c *gin.Context) {
 		c.FileFromFS("/robots.txt", app.fs)
 	})
@@ -74,6 +82,10 @@ func (app *ReactAppWrapper) RegisterRoutes(router *gin.Engine) {
 	auth.PUT("documents", app.updateDocument)
 	auth.POST("folders", app.createFolder)
 	auth.GET("documents/:docid/metadata", app.getDocumentMetadata)
+	auth.GET("documents/:docid/pages", app.listDocumentPages)
+	auth.GET("documents/:docid/pages/:pageid", app.getPageSVG)
+	auth.GET("documents/:docid/payload", app.getDocumentPayload)
+	auth.GET("documents/:docid/thumbnail", app.getDocumentThumbnail)
 
 	// integrations
 	auth.GET("integrations", app.listIntegrations)
