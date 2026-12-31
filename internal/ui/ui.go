@@ -45,6 +45,7 @@ type documentHandler interface {
 
 type blobHandler interface {
 	GetCachedTree(uid string) (tree *models.HashTree, err error)
+	LoadBlob(uid, blobID string) (reader io.ReadCloser, gen int64, size int64, crc32c string, err error)
 	CreateBlobDocument(uid, name, parent string, reader io.Reader) (doc *storage.Document, err error)
 	UpdateBlobDocument(uid, docID, name, parent string) (err error)
 	DeleteBlobDocument(uid, docID string) (err error)
@@ -75,6 +76,7 @@ type ReactAppWrapper struct {
 	h             *hub.Hub
 	passcodeStore passcodestore.Store
 	backends      map[common.SyncVersion]backend
+	blobHandler   blobHandler
 	roomManager   *screenshare.RoomManager
 	mqtt          mqttBridge
 }
@@ -118,6 +120,7 @@ func New(cfg *config.Config,
 			common.Sync10: backend10,
 			common.Sync15: backend15,
 		},
+		blobHandler: blobHandler,
 		roomManager: roomManager,
 		mqtt:        mqttBroker,
 	}

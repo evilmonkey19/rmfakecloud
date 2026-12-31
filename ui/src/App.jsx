@@ -1,5 +1,5 @@
 import {useEffect} from "react";
-import { BrowserRouter as Router, Route, Switch } from "react-router-dom";
+import { BrowserRouter as Router, Route, Switch, useLocation } from "react-router-dom";
 import { ToastContainer } from 'react-toastify';
 
 import apiService from "./services/api.service";
@@ -24,16 +24,36 @@ import {
   TagsPlaceholder,
   TrashPlaceholder,
 } from "./pages/Placeholder";
+import DevPage from "./pages/DevPage";
 
 import "react-toastify/dist/ReactToastify.css";
 
 import "./App.scss"
 
 import { pdfjs } from "react-pdf";
-pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-  'pdfjs-dist/build/pdf.worker.min.mjs',
-  import.meta.url,
-).toString(); 
+pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
+
+function AppContent() {
+  const location = useLocation();
+  const isDevPage = location.pathname.startsWith("/dev/page/");
+  if (isDevPage) {
+    return (
+      <div style={{minHeight: "100vh", background: "#fff"}}>
+        <Switch>
+          <PrivateRoute exact path="/dev/page/:docid/:n" component={DevPage} />
+          <Route component={NoMatch} />
+        </Switch>
+      </div>
+    );
+  }
+  return (
+    <Switch>
+      <Route path="/login" component={Login} />
+      <PrivateRoute path="/" component={ShellRoutes} />
+      <Route component={NoMatch} />
+    </Switch>
+  );
+}
 
 function DocumentsHost({ title }) {
   return (
@@ -85,11 +105,7 @@ export default function App() {
     <>
       <AuthProvider>
         <Router>
-          <Switch>
-            <Route path="/login" component={Login} />
-            <PrivateRoute path="/" component={ShellRoutes} />
-            <Route component={NoMatch} />
-          </Switch>
+          <AppContent />
         </Router>
       </AuthProvider>
       <ToastContainer autoClose={2000} />

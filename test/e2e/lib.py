@@ -7,6 +7,12 @@ Usage:
         page = session.page
         ...
     finish()
+
+or, for tests that need direct Playwright page control:
+
+    async with browser_page(base_url) as page:
+        ...
+    check("feature.id", ok, "detail")
 """
 import atexit
 import os
@@ -33,8 +39,9 @@ def check(feature_id, ok, detail=""):
     if ok:
         print(f"PASS {feature_id}", flush=True)
     else:
+        msg = str(detail).replace("\n", " ")[:500]
         _failures.append(feature_id)
-        print(f"FAIL {feature_id} {detail}", flush=True)
+        print(f"FAIL {feature_id} {msg}".rstrip(), flush=True)
     return bool(ok)
 
 
@@ -42,6 +49,30 @@ def finish():
     sys.stdout.flush()
     if _failures:
         sys.exit(1)
+
+
+def failures():
+    return list(_failures)
+
+
+def _context_args(base_url, viewport=None):
+    args = {
+        "viewport": viewport or {"width": 1280, "height": 733},
+        "device_scale_factor": 1.0,
+        "ignore_https_errors": True,
+        "accept_downloads": True,
+    }
+    cert = os.environ.get("RMF_CERT")
+    key = os.environ.get("RMF_KEY")
+    if cert and key:
+        args["client_certificates"] = [
+            {
+                "origin": os.environ.get("RMF_ORIGIN") or base_url.rstrip("/"),
+                "certPath": cert,
+                "keyPath": key,
+            }
+        ]
+    return args
 
 
 class Session:
@@ -83,16 +114,7 @@ async def logged_in(base_url=None, do_login=True):
         )
     username = os.environ.get("RMF_USER", "demo")
     password = os.environ.get("RMF_PASSWORD", "demo")
-    context_args = {
-        "viewport": {"width": 1280, "height": 733},
-        "ignore_https_errors": True,
-    }
-    cert = os.environ.get("RMF_CERT")
-    key = os.environ.get("RMF_KEY")
-    if cert and key:
-        context_args["client_certificates"] = [
-            {"origin": base_url.rstrip("/"), "certPath": cert, "keyPath": key}
-        ]
+    context_args = _context_args(base_url)
     async with async_playwright() as pw:
         browser = await pw.chromium.launch()
         context = await browser.new_context(**context_args)
@@ -106,3 +128,29 @@ async def logged_in(base_url=None, do_login=True):
         finally:
             await context.close()
             await browser.close()
+
+
+@asynccontextmanager
+async def browser_page(base_url, viewport=None, login=True):
+    base = base_url.rstrip("/")
+    user = os.environ.get("RMF_USER", "demo")
+    password = os.environ.get("RMF_PASSWORD", "demo")
+    pw = await async_playwright().start()
+    browser = await pw.chromium.launch()
+    context = await browser.new_context(**_context_args(base, viewport))
+    page = await context.new_page()
+    page.set_default_timeout(12000)
+    if login:
+        await page.goto(base + "/login")
+        await page.fill("input[autocomplete=username]", user)
+        await page.fill("input[type=password]", password)
+        await page.press("input[type=password]", "Enter")
+        await page.wait_for_url(lambda u: "login" not in u)
+    try:
+        yield page
+    finally:
+        try:
+            await context.close()
+        finally:
+            await browser.close()
+            await pw.stop()
