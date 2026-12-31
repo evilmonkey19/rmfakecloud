@@ -60,6 +60,10 @@ func extractID(_ io.Reader) (string, error) {
 }
 
 func (fs *FileSystemStorage) CreateFolder(uid, name, parent string) (*storage.Document, error) {
+	return fs.CreateFolderWithTags(uid, name, parent, nil)
+}
+
+func (fs *FileSystemStorage) CreateFolderWithTags(uid, name, parent string, tags []string) (*storage.Document, error) {
 	//create metadata
 	docID := uuid.New().String()
 	metaData := createRawMedatadata(docID, name, parent, common.CollectionType)
@@ -76,7 +80,6 @@ func (fs *FileSystemStorage) CreateFolder(uid, name, parent string) (*storage.Do
 		return nil, err
 	}
 
-	//create zip from pdf
 	zipfile := fs.getPathFromUser(uid, docID+storage.ZipFileExt)
 	file, err := os.Create(zipfile)
 	if err != nil {
@@ -85,15 +88,17 @@ func (fs *FileSystemStorage) CreateFolder(uid, name, parent string) (*storage.Do
 	defer file.Close()
 
 	w := zip.NewWriter(file)
-	defer w.Close()
 
 	entry, err := w.Create(docID + storage.ContentFileExt)
 	if err != nil {
 		return nil, err
 	}
 
-	emptyContent := `{"tags":[]}`
-	_, err = entry.Write([]byte(emptyContent))
+	content, err := json.Marshal(map[string]any{"tags": tagObjects(tags)})
+	if err != nil {
+		return nil, err
+	}
+	_, err = entry.Write(content)
 	if err != nil {
 		return nil, err
 	}
@@ -110,10 +115,10 @@ func (fs *FileSystemStorage) CreateFolder(uid, name, parent string) (*storage.Do
 	doc := &storage.Document{
 		ID:      docID,
 		Type:    metaData.Type,
+		Parent:  parent,
 		Name:    name,
 		Version: 1,
 	}
-	//save metadata
 	return doc, nil
 }
 

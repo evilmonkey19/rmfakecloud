@@ -234,7 +234,7 @@ func (app *ReactAppWrapper) listDocumentPages(c *gin.Context) {
 		resp.Pages = append(resp.Pages, app.buildAPIPage(ctx, p))
 	}
 	etag := ctx.contentHash + "-pages"
-	c.Header("Cache-Control", "private, max-age=60")
+	c.Header("Cache-Control", "private, no-cache")
 	if writeETagBody(c, etag, "application/json; charset=utf-8", mustJSON(resp)) {
 		return
 	}

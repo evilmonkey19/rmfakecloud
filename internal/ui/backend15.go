@@ -4,6 +4,7 @@ import (
 	"io"
 
 	"github.com/ddvk/rmfakecloud/internal/app/hub"
+	"github.com/ddvk/rmfakecloud/internal/common"
 	"github.com/ddvk/rmfakecloud/internal/storage"
 	"github.com/ddvk/rmfakecloud/internal/ui/viewmodel"
 	"github.com/google/uuid"
@@ -40,6 +41,52 @@ func (b *backend15) UpdateDocument(uid, docID, name, parent string) (err error) 
 }
 func (b *backend15) CreateFolder(uid, name, parent string) (doc *storage.Document, err error) {
 	return b.blobHandler.CreateBlobFolder(uid, name, parent)
+}
+
+func (b *backend15) CreateFolderWithTags(uid, name, parent string, tags []string) (doc *storage.Document, err error) {
+	return b.blobHandler.CreateBlobFolderWithTags(uid, name, parent, tags)
+}
+
+func (b *backend15) CreateNotebook(uid, name, parent string) (doc *storage.Document, err error) {
+	return b.blobHandler.CreateBlobNotebook(uid, name, parent)
+}
+
+func (b *backend15) AppendNotebookPage(uid, docID string) (pageID string, pageNumber int, pageCount int, err error) {
+	return b.blobHandler.AppendBlobPage(uid, docID)
+}
+
+func (b *backend15) CreateQuickSheet(uid string) (doc *storage.Document, pageNumber int, pageCount int, err error) {
+	tree, err := b.blobHandler.GetCachedTree(uid)
+	if err != nil {
+		return nil, 0, 0, err
+	}
+	for _, d := range tree.Docs {
+		if d.Deleted || d.MetadataFile.CollectionType == common.CollectionType || d.MetadataFile.Parent == "trash" {
+			continue
+		}
+		if d.MetadataFile.DocumentName != "Quick sheets" {
+			continue
+		}
+		if d.PayloadType != "" && d.PayloadType != "notebook" {
+			continue
+		}
+		_, page, count, err := b.blobHandler.AppendBlobPage(uid, d.EntryName)
+		if err != nil {
+			return nil, 0, 0, err
+		}
+		return &storage.Document{
+			ID:      d.EntryName,
+			Type:    common.DocumentType,
+			Parent:  d.MetadataFile.Parent,
+			Name:    d.MetadataFile.DocumentName,
+			Version: d.MetadataFile.Version,
+		}, page, count, nil
+	}
+	doc, err = b.blobHandler.CreateBlobNotebook(uid, "Quick sheets", "")
+	if err != nil {
+		return nil, 0, 0, err
+	}
+	return doc, 1, 1, nil
 }
 
 func (b *backend15) DeleteDocument(uid, docID string) (err error) {

@@ -83,6 +83,8 @@ func (app *ReactAppWrapper) RegisterRoutes(router *gin.Engine) {
 	auth.DELETE("documents/:docid", app.deleteDocument)
 	auth.PUT("documents", app.updateDocument)
 	auth.POST("folders", app.createFolder)
+	auth.POST("notebooks", app.createNotebook)
+	auth.POST("quicksheets", app.createQuickSheet)
 	auth.GET("documents/:docid/metadata", app.getDocumentMetadata)
 	auth.GET("documents/:docid/pages", app.listDocumentPages)
 	auth.GET("documents/:docid/pages/:pageid", app.getPageSVG)

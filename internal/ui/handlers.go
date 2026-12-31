@@ -386,13 +386,63 @@ func (app *ReactAppWrapper) createFolder(c *gin.Context) {
 
 	backend := app.getBackend(c)
 
-	doc, err := backend.CreateFolder(uid, upd.Name, upd.ParentID)
+	doc, err := backend.CreateFolderWithTags(uid, upd.Name, upd.ParentID, upd.Tags)
 	if err != nil {
 		log.Error(err)
 		c.AbortWithStatus(http.StatusInternalServerError)
 		return
 	}
+	backend.Sync(uid)
 	c.JSON(http.StatusOK, doc)
+}
+
+func (app *ReactAppWrapper) createNotebook(c *gin.Context) {
+	req := viewmodel.NewNotebook{}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		log.Error(err)
+		badReq(c, err.Error())
+		return
+	}
+	req.Name = strings.TrimSpace(req.Name)
+	if req.Name == "" {
+		badReq(c, "name is required")
+		return
+	}
+	backend := app.getBackend(c)
+	doc, err := backend.CreateNotebook(userID(c), req.Name, req.ParentID)
+	if err != nil {
+		log.Error(err)
+		c.AbortWithStatusJSON(http.StatusInternalServerError, viewmodel.NewErrorResponse("Could not create notebook"))
+		return
+	}
+	backend.Sync(userID(c))
+	c.JSON(http.StatusOK, gin.H{
+		"id":        doc.ID,
+		"name":      doc.Name,
+		"parent":    doc.Parent,
+		"type":      "notebook",
+		"page":      1,
+		"pageCount": 1,
+	})
+}
+
+func (app *ReactAppWrapper) createQuickSheet(c *gin.Context) {
+	backend := app.getBackend(c)
+	doc, page, pageCount, err := backend.CreateQuickSheet(userID(c))
+	if err != nil {
+		log.Error(err)
+		c.AbortWithStatusJSON(http.StatusInternalServerError, viewmodel.NewErrorResponse("Could not create quick sheet"))
+		return
+	}
+	backend.Sync(userID(c))
+	c.JSON(http.StatusOK, gin.H{
+		"id":        doc.ID,
+		"name":      doc.Name,
+		"parent":    doc.Parent,
+		"type":      "notebook",
+		"page":      page,
+		"pageCount": pageCount,
+	})
 }
 
 func (app *ReactAppWrapper) createDocument(c *gin.Context) {

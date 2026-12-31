@@ -35,8 +35,9 @@ type ChangeEmailForm struct {
 type ErrorResponse struct {
 	Error string `json:"error"`
 }
+
 func NewErrorResponse(errormsg string) ErrorResponse {
-	return ErrorResponse {
+	return ErrorResponse{
 		Error: errormsg,
 	}
 }
@@ -216,7 +217,7 @@ type User struct {
 	Email        string `json:"email"`
 	Name         string `json:"name"`
 	NewPassword  string `json:"newpassword,omitempty"`
-	IsAdmin 	 bool `json:"isAdmin"`
+	IsAdmin      bool   `json:"isAdmin"`
 	CreatedAt    time.Time
 	Integrations []string `json:"integrations,omitempty"`
 }
@@ -236,6 +237,12 @@ type UpdateDoc struct {
 }
 
 type NewFolder struct {
+	ParentID string   `json:"parentId"`
+	Name     string   `json:"name"`
+	Tags     []string `json:"tags"`
+}
+
+type NewNotebook struct {
 	ParentID string `json:"parentId"`
 	Name     string `json:"name"`
 }
