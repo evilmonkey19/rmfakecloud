@@ -13,6 +13,7 @@ import (
 	"github.com/ddvk/rmfakecloud/internal/config"
 	"github.com/ddvk/rmfakecloud/internal/messages"
 	"github.com/ddvk/rmfakecloud/internal/screenshare"
+	"github.com/ddvk/rmfakecloud/internal/search"
 	"github.com/ddvk/rmfakecloud/internal/storage"
 	"github.com/ddvk/rmfakecloud/internal/storage/models"
 	"github.com/ddvk/rmfakecloud/internal/ui/viewmodel"
@@ -112,6 +113,7 @@ type ReactAppWrapper struct {
 	roomManager   *screenshare.RoomManager
 	mqtt          mqttBridge
 	library       *libraryBuilder
+	search        *search.Manager
 }
 
 // hack for serving index.html on /
@@ -158,6 +160,7 @@ func New(cfg *config.Config,
 		mqtt:        mqttBroker,
 	}
 	staticWrapper.library = newLibraryBuilder(staticWrapper.readBlob)
+	staticWrapper.search = search.NewManager(3, 64, 16<<20, search.DefaultTimeLimit)
 	return &staticWrapper
 }
 

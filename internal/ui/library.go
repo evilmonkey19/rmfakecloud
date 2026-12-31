@@ -465,6 +465,7 @@ func (app *ReactAppWrapper) getLibrary(c *gin.Context) {
 		return
 	}
 	resp := app.library.build(uid, tree)
+	go app.warmSearch(uid, tree)
 	c.Header("Cache-Control", "private, no-cache")
 	c.JSON(http.StatusOK, resp)
 }

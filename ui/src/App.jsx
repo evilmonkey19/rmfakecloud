@@ -16,13 +16,11 @@ import Profile from "./pages/Profile";
 import Admin from "./pages/Admin";
 import ScreenShare from "./pages/ScreenShare";
 import NoMatch from "./pages/404";
-import {
-  EntryPlaceholder,
-  SearchPlaceholder,
-} from "./pages/Placeholder";
 import LibraryPage from "./pages/Library";
 import TagsPage from "./pages/Tags";
 import TrashPage from "./pages/Trash";
+import SearchPage from "./pages/Search";
+import DocumentPage from "./pages/Document";
 import { LibraryProvider } from "./library/store";
 import { ImportProvider } from "./library/import";
 import { OrganizeProvider } from "./library/organize";
@@ -77,8 +75,8 @@ function ShellRoutes() {
                 <Route path="/filter/:filter" render={() => <LibraryPage mode="filter" />} />
                 <Route path="/tags" component={TagsPage} />
                 <Route path="/trash" component={TrashPage} />
-                <Route path="/search" component={SearchPlaceholder} />
-                <Route path="/doc/:id" render={() => <EntryPlaceholder kind="doc" />} />
+                <Route path="/search" component={SearchPage} />
+                <Route path="/doc/:id" component={DocumentPage} />
                 <Route path="/connect" component={Connect} />
                 <Route path="/pair/app" component={Connect} />
                 <Route path="/pair" component={Connect} />

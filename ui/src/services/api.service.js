@@ -130,6 +130,36 @@ class ApiServices {
       return r.json();
     });
   }
+  search(query) {
+    return fetch(`${constants.ROOT_URL}/search?q=${encodeURIComponent(query || "")}`, {
+      method: "GET",
+      headers: this.header(),
+    }).then((r) => {
+      handleError(r);
+      return r.json();
+    });
+  }
+  documentPages(docId) {
+    return fetch(`${constants.ROOT_URL}/documents/${encodeURIComponent(docId)}/pages`, {
+      method: "GET",
+      headers: this.header(),
+    }).then((r) => {
+      handleError(r);
+      return r.json();
+    });
+  }
+  searchDocument(docId, query) {
+    return fetch(
+      `${constants.ROOT_URL}/documents/${encodeURIComponent(docId)}/search?q=${encodeURIComponent(query || "")}`,
+      {
+        method: "GET",
+        headers: this.header(),
+      }
+    ).then((r) => {
+      handleError(r);
+      return r.json();
+    });
+  }
   getCode() {
     return fetch(`${constants.ROOT_URL}/newcode`, {
       method: "GET",

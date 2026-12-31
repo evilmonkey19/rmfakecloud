@@ -76,6 +76,7 @@ func (app *ReactAppWrapper) RegisterRoutes(router *gin.Engine) {
 
 	auth.GET("documents", app.listDocuments)
 	auth.GET("library", app.getLibrary)
+	auth.GET("search", app.searchAll)
 	auth.GET("documents/:docid", app.getDocument)
 	auth.POST("documents/upload", app.createDocument)
 
@@ -94,6 +95,7 @@ func (app *ReactAppWrapper) RegisterRoutes(router *gin.Engine) {
 	auth.POST("quicksheets", app.createQuickSheet)
 	auth.GET("documents/:docid/metadata", app.getDocumentMetadata)
 	auth.GET("documents/:docid/pages", app.listDocumentPages)
+	auth.GET("documents/:docid/search", app.searchDocument)
 	auth.GET("documents/:docid/pages/:pageid", app.getPageSVG)
 	auth.GET("documents/:docid/payload", app.getDocumentPayload)
 	auth.GET("documents/:docid/thumbnail", app.getDocumentThumbnail)
