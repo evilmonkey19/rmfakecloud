@@ -4,6 +4,8 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -194,3 +196,85 @@ func TestRenderLegacyV3V5(t *testing.T) {
 }
 
 func float32bits(f float32) uint32 { return math.Float32bits(f) }
+
+func TestWrappedListItemAlignsLeft(t *testing.T) {
+	text := "Emma - Schedule and prepare materials for the advanced prototyping workshop."
+	td := &rm6.TextData{
+		Items: []rm6.TextItem{{ItemID: rm6.CrdtId{Part1: 1, Part2: 1}, Value: text}},
+		PosX:  -468,
+		PosY:  234,
+		Width: 936,
+	}
+	var out strings.Builder
+	b := &svgBuilder{maxY: PageHeight}
+	layoutTextV6(&out, td, b)
+	svg := out.String()
+	re := regexp.MustCompile(`<text x="([^"]+)"`)
+	matches := re.FindAllStringSubmatch(svg, -1)
+	if len(matches) != 2 {
+		t.Fatalf("expected 2 wrapped text lines, got %d in %s", len(matches), svg)
+	}
+	x1, _ := strconv.ParseFloat(matches[0][1], 64)
+	x2, _ := strconv.ParseFloat(matches[1][1], 64)
+	if math.Abs(x1-x2) > 0.01 {
+		t.Fatalf("wrapped line x=%.2f should align with first x=%.2f", x2, x1)
+	}
+	if !strings.Contains(svg, ">workshop.</tspan>") {
+		t.Errorf("wrapped text not found in SVG: %s", svg)
+	}
+}
+
+func TestItemListWrapMatchesReference(t *testing.T) {
+	michael := []rm6.TextRun{{Text: "Michael - Coordinate with developers to address Beta's API integration issues."}}
+	if lines := wrapRuns(michael, 936, false, bodyFontSize); len(lines) != 1 {
+		t.Errorf("Michael item should fit on one line, got %d", len(lines))
+	}
+	emma := []rm6.TextRun{{Text: "Emma - Schedule and prepare materials for the advanced prototyping workshop."}}
+	if lines := wrapRuns(emma, 936, false, bodyFontSize); len(lines) != 2 {
+		t.Errorf("Emma item should wrap to two lines, got %d", len(lines))
+	}
+}
+
+func TestHyphenCompressedWithinAdvance(t *testing.T) {
+	td := &rm6.TextData{
+		Items: []rm6.TextItem{{ItemID: rm6.CrdtId{Part1: 1, Part2: 1}, Value: "Alice - Follow"}},
+		PosX:  -468,
+		PosY:  234,
+		Width: 936,
+	}
+	var out strings.Builder
+	b := &svgBuilder{maxY: PageHeight}
+	layoutTextV6(&out, td, b)
+	svg := out.String()
+	re := regexp.MustCompile(`<tspan[^>]*dx="([^"]+)"[^>]*textLength="([^"]+)"[^>]*>-</tspan><tspan dx="([^"]+)"> Follow</tspan>`)
+	m := re.FindStringSubmatch(svg)
+	if m == nil {
+		t.Fatalf("hyphen should be compressed on the baseline and followed by compensating dx: %s", svg)
+	}
+	dx1, _ := strconv.ParseFloat(m[1], 64)
+	length, _ := strconv.ParseFloat(m[2], 64)
+	dx2, _ := strconv.ParseFloat(m[3], 64)
+	advance := advanceString(false, bodyFontSize, "-") * interOpszAdvanceScale
+	if length >= advance {
+		t.Errorf("hyphen length %.3f should be shorter than advance %.3f", length, advance)
+	}
+	if math.Abs(dx1+length+dx2-advance) > 0.02 {
+		t.Errorf("advance not preserved: %.3f != %.3f", dx1+length+dx2, advance)
+	}
+	if strings.Contains(svg, `dy=`) {
+		t.Errorf("hyphen in body text should stay on the baseline: %s", svg)
+	}
+}
+
+func TestItalicColonLowered(t *testing.T) {
+	var out strings.Builder
+	dx, dy := 0.0, 0.0
+	writeStyledRun(&out, "at 10:00", ` font-style="italic"`, false, true, bodyFontSize, &dx, &dy)
+	svg := out.String()
+	if !strings.Contains(svg, `dy="3.7">:</tspan>`) {
+		t.Errorf("italic colon should be lowered: %s", svg)
+	}
+	if !strings.Contains(svg, `dy="-3.7">00</tspan>`) {
+		t.Errorf("baseline should be restored after colon: %s", svg)
+	}
+}

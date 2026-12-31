@@ -280,7 +280,7 @@ func (fs *FileSystemStorage) LoadBlob(uid, blobid string) (reader io.ReadCloser,
 	log.Debugln("Fullpath:", blobPath)
 	if blobid == rootBlob {
 		historyPath := path.Join(fs.getUserBlobPath(uid), historyFile)
-		lock, err := fslock.LockSharedBlocking(historyPath, waitForRootLock)
+		lock, err := lockHistory(historyPath, true)
 		if err != nil {
 			log.Error("cannot obtain lock")
 			return nil, 0, 0, "", err
@@ -318,6 +318,23 @@ func (fs *FileSystemStorage) LoadBlob(uid, blobid string) (reader io.ReadCloser,
 	return reader, generation, fi.Size(), "crc32c=" + hash, err
 }
 
+// lockHistory serialises root index reads/writes across processes without
+// failing immediately when a tablet sync or web request is writing the root.
+func lockHistory(path string, shared bool) (fslock.Handle, error) {
+	deadline := time.Now().Add(5 * time.Second)
+	blocker := func() error {
+		if time.Now().After(deadline) {
+			return fslock.ErrLockHeld
+		}
+		time.Sleep(2 * time.Millisecond)
+		return nil
+	}
+	if shared {
+		return fslock.LockSharedBlocking(path, blocker)
+	}
+	return fslock.LockBlocking(path, blocker)
+}
+
 // StoreBlob stores a document
 func (fs *FileSystemStorage) StoreBlob(uid, id string, stream io.Reader, lastGen int64) (generation int64, err error) {
 	generation = 1
@@ -326,7 +343,7 @@ func (fs *FileSystemStorage) StoreBlob(uid, id string, stream io.Reader, lastGen
 	if id == rootBlob {
 		historyPath := path.Join(fs.getUserBlobPath(uid), historyFile)
 		var lock fslock.Handle
-		lock, err = fslock.LockBlocking(historyPath, waitForRootLock)
+		lock, err = lockHistory(historyPath, false)
 		if err != nil {
 			log.Error("cannot obtain lock")
 			return 0, err

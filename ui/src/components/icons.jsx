@@ -263,7 +263,79 @@ export function ChevronUpIcon(props) {
 export function ChevronRightIcon(props) {
   return (
     <Svg {...props}>
-      <path d="M9 5l7 7-7 7" />
+      <path d="M9.5 5.5L16 12l-6.5 6.5" />
+    </Svg>
+  );
+}
+
+export function BackChevronIcon(props) {
+  return (
+    <Svg {...props} strokeWidth="1.78">
+      <path d="M15.8 4.6L8.2 12l7.6 7.4" />
+    </Svg>
+  );
+}
+
+export function SelectionToolIcon(props) {
+  return (
+    <Svg {...props} strokeWidth="1.9">
+      <rect x="0.9" y="0.9" width="4.2" height="4.2" rx="1.5" />
+      <rect x="18.9" y="0.9" width="4.2" height="4.2" rx="1.5" />
+      <rect x="0.9" y="18.9" width="4.2" height="4.2" rx="1.5" />
+      <rect x="18.9" y="18.9" width="4.2" height="4.2" rx="1.5" />
+      <path
+        d="M8.2 3h8.3M8.2 21h8.3M3 8.2v8.3M21 8.2v8.3"
+        strokeDasharray="3 2.3"
+        strokeLinecap="butt"
+      />
+    </Svg>
+  );
+}
+
+export function TextToolIcon(props) {
+  return (
+    <Svg {...props} strokeWidth="1.9">
+      <path d="M2.9 1.5h18.2M2.9 1.5v3.5M21.1 1.5v3.5M12 1.5v20.8M8.1 22.3h7.8" />
+    </Svg>
+  );
+}
+
+export function PageOverviewIcon(props) {
+  return (
+    <Svg {...props} strokeWidth="1.9">
+      <rect x="1" y="1" width="9.4" height="9.4" rx="0.8" />
+      <rect x="13.7" y="1" width="9.4" height="9.4" rx="0.8" />
+      <rect x="1" y="13.7" width="9.4" height="9.4" rx="0.8" />
+      <rect x="13.7" y="13.7" width="9.4" height="9.4" rx="0.8" />
+    </Svg>
+  );
+}
+
+export function ViewerSearchIcon(props) {
+  return (
+    <Svg {...props} strokeWidth="1.9">
+      <circle cx="10.35" cy="10.35" r="7.25" />
+      <path d="M15.8 15.8l5.1 5.1" />
+    </Svg>
+  );
+}
+
+export function ViewerSettingsIcon(props) {
+  return (
+    <Svg {...props} strokeWidth="1.8">
+      <path d="M4 7h7M15 7h5M4 17h5M13 17h7" />
+      <circle cx="13" cy="7" r="2" />
+      <circle cx="11" cy="17" r="2" />
+    </Svg>
+  );
+}
+
+export function TableOfContentsIcon(props) {
+  return (
+    <Svg {...props} strokeWidth="1.78">
+      <path d="M4 6h16M8 12h12M8 18h12" />
+      <circle cx="4.2" cy="12" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="4.2" cy="18" r="0.9" fill="currentColor" stroke="none" />
     </Svg>
   );
 }

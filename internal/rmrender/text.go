@@ -13,26 +13,40 @@ const (
 	textOffsetX = 103.0
 	textOffsetY = 37.0
 
-	bodyFontSize    = 25.0
+	bodyFontSize    = 26.06
 	bodyLineHeight  = 36.5
-	bodyBaseline    = 27.75
+	bodyBaseline    = 28.5
 	headingFontSize = 48.6
 	headingLineH    = 58.2
-	headingBaseline = 48.6
+	headingBaseline = 49.3
 	paragraphGap    = 20.0
-	// A blank paragraph already contributes a full line box; adding the
-	// complete paragraph gap as well makes the break after a header block
-	// drift away from the body leading.
-	blankParagraphGap = 15.0
-	// Synthetic oblique in the browser keeps upright glyph advances, which
-	// shifts an italic line's left ink edge a few units into the column.
-	// Compensate so italic metadata lines share the title/body left edge.
-	italicLeftCompensation = 3.0
+	// A blank paragraph already contributes a full line box; the extra gap
+	// keeps the break after a header block on the same rhythm as the
+	// reference document's body leading.
+	blankParagraphGap = 20.0
+	// The official desktop app's sans sits between Inter's regular and medium
+	// weights. A small variable-weight nudge matches its glyph advances and
+	// contrast; italic needs slightly less to match the browser's slant.
+	bodyWeight    = 446
+	italicWeight  = 440
+	headingStroke = 0.8
+	headingTrack  = 0.9
 
-	// The official app renders typed ink a touch heavier than the regular
-	// open fonts at this size. A hairline stroke matches its contrast
-	// without changing the font weight or glyph metrics.
-	textStroke = 0.25
+	// The bundled Inter is a variable font; the browser applies kerning and
+	// optical sizing, so its line breaks are a few percent tighter than raw
+	// per-glyph advances. Keep wrapping in step with what the browser draws.
+	sansWrapScale = 0.945
+
+	// The official sans draws a slightly shorter, lower hyphen than Inter's
+	// 0.46em bar. Scale the glyph inside its normal advance, then offset it
+	// toward the baseline; the total advance is kept so line wrapping and the
+	// rest of the line stay put. The browser applies optical sizing to the
+	// variable font, which shrinks the raw advance slightly.
+	hyphenScale           = 0.853
+	hyphenStartShift      = 0.0087
+	interOpszAdvanceScale = 0.958
+	colonDy               = 3.7
+	headingOffsetX        = 2.4
 )
 
 const (
@@ -130,6 +144,87 @@ func wrapRuns(runs []rm6.TextRun, maxWidth float64, serif bool, size float64) []
 	return out
 }
 
+// emitTspan writes a run chunk with any pending horizontal advance and
+// baseline adjustment. pendingDx is the extra advance owed before the glyphs;
+// pendingDy is the current baseline offset relative to the text baseline.
+func emitTspan(out *strings.Builder, text, attrs string, pendingDx, pendingDy *float64) {
+	if text == "" {
+		return
+	}
+	extra := ""
+	if *pendingDx != 0 {
+		extra += fmt.Sprintf(` dx="%s"`, fnum(*pendingDx))
+		*pendingDx = 0
+	}
+	if *pendingDy != 0 {
+		extra += fmt.Sprintf(` dy="%s"`, fnum(-*pendingDy))
+		*pendingDy = 0
+	}
+	fmt.Fprintf(out, `<tspan%s%s>%s</tspan>`, attrs, extra, xmlEsc(text))
+}
+
+// writeStyledRun emits a run as SVG tspans. Literal hyphens are drawn with a
+// shorter, slightly lower glyph inside the same total advance, and italic
+// colons are lowered to match the official sans without disturbing the
+// surrounding kerning or line breaks.
+func writeStyledRun(out *strings.Builder, text, attrs string, serif, italic bool, fontSize float64, pendingDx, pendingDy *float64) {
+	var chunk strings.Builder
+	flush := func() {
+		if chunk.Len() == 0 {
+			return
+		}
+		emitTspan(out, chunk.String(), attrs, pendingDx, pendingDy)
+		chunk.Reset()
+	}
+	emitSpecial := func(glyph string, desiredDy float64) {
+		extra := ""
+		if *pendingDx != 0 {
+			extra += fmt.Sprintf(` dx="%s"`, fnum(*pendingDx))
+			*pendingDx = 0
+		}
+		if delta := desiredDy - *pendingDy; delta != 0 {
+			extra += fmt.Sprintf(` dy="%s"`, fnum(delta))
+		}
+		fmt.Fprintf(out, `<tspan%s%s>%s</tspan>`, attrs, extra, xmlEsc(glyph))
+		*pendingDy = desiredDy
+	}
+	for _, r := range text {
+		switch {
+		case r == '-':
+			flush()
+			advance := advanceString(serif, fontSize, "-")
+			if !serif {
+				advance *= interOpszAdvanceScale
+			}
+			if advance <= 0 {
+				chunk.WriteRune(r)
+				continue
+			}
+			length := advance * hyphenScale
+			startShift := advance * hyphenStartShift
+			nextShift := advance - length - startShift
+			totalDx := *pendingDx + startShift
+			*pendingDx = nextShift
+			extra := ""
+			if totalDx != 0 {
+				extra += fmt.Sprintf(` dx="%s"`, fnum(totalDx))
+			}
+			if delta := -*pendingDy; delta != 0 {
+				extra += fmt.Sprintf(` dy="%s"`, fnum(delta))
+			}
+			fmt.Fprintf(out, `<tspan%s%s textLength="%s" lengthAdjust="spacingAndGlyphs">-</tspan>`,
+				attrs, extra, fnum(length))
+			*pendingDy = 0
+		case r == ':' && italic:
+			flush()
+			emitSpecial(":", colonDy)
+		default:
+			chunk.WriteRune(r)
+		}
+	}
+	flush()
+}
+
 func layoutTextV6(out *strings.Builder, t *rm6.TextData, b *svgBuilder) float64 {
 	td := t.BuildTextDocument()
 	blockX := float64(PageWidth)/2 + t.PosX + textOffsetX
@@ -182,13 +277,6 @@ func layoutTextV6(out *strings.Builder, t *rm6.TextData, b *svgBuilder) float64 
 			y += lineHeight + blankParagraphGap
 			continue
 		}
-		allItalic := true
-		for _, run := range p.Runs {
-			if run.Text != "" && !run.Italic {
-				allItalic = false
-				break
-			}
-		}
 		family := sansFamily
 		if serif {
 			family = serifFamily
@@ -217,10 +305,12 @@ func layoutTextV6(out *strings.Builder, t *rm6.TextData, b *svgBuilder) float64 
 				}
 			}
 			textX := blockX + indent
-			if allItalic {
-				textX -= italicLeftCompensation
+			if serif {
+				textX += headingOffsetX
 			}
 			var textLine strings.Builder
+			pendingDx := 0.0
+			pendingDy := 0.0
 			for _, run := range line {
 				if run.Text == "" {
 					continue
@@ -228,21 +318,25 @@ func layoutTextV6(out *strings.Builder, t *rm6.TextData, b *svgBuilder) float64 
 				attrs := ""
 				if run.Bold || baseWeight == "700" {
 					attrs += ` font-weight="700"`
+				} else if run.Italic {
+					attrs += fmt.Sprintf(` font-weight="%d"`, italicWeight)
 				}
 				if run.Italic {
 					attrs += ` font-style="italic"`
 				}
-				fmt.Fprintf(&textLine, `<tspan%s>%s</tspan>`, attrs, xmlEsc(run.Text))
+				writeStyledRun(&textLine, run.Text, attrs, serif, run.Italic, fontSize, &pendingDx, &pendingDy)
 			}
 			if textLine.Len() > 0 {
 				// Headings are slightly tracked in by the official serif layout;
 				// matching it keeps the title width and column alignment exact.
 				attrs := ""
+				style := fmt.Sprintf(` font-weight="%d"`, bodyWeight)
 				if serif {
-					attrs += ` letter-spacing="-0.3"`
+					attrs += fmt.Sprintf(` letter-spacing="%s"`, fnum(headingTrack))
+					style = fmt.Sprintf(` stroke="#000000" stroke-width="%s" stroke-linejoin="round"`, fnum(headingStroke))
 				}
-				fmt.Fprintf(out, `<text x="%s" y="%s" font-family="%s" font-size="%s" fill="#000000" stroke="#000000" stroke-width="%s" stroke-linejoin="round"%s xml:space="preserve">%s</text>`,
-					fnum(textX), fnum(baseline), family, fnum(fontSize), fnum(textStroke), attrs, textLine.String())
+				fmt.Fprintf(out, `<text x="%s" y="%s" font-family="%s" font-size="%s" fill="#000000"%s%s xml:space="preserve">%s</text>`,
+					fnum(textX), fnum(baseline), family, fnum(fontSize), style, attrs, textLine.String())
 			}
 			b.grow(baseline + 8)
 			y += lineHeight

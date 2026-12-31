@@ -2,6 +2,7 @@ package fs
 
 import (
 	"io"
+	"path"
 	"strings"
 
 	log "github.com/sirupsen/logrus"
@@ -15,6 +16,12 @@ type LocalBlobStorage struct {
 
 // GetRootIndex the hash of the root index
 func (p *LocalBlobStorage) GetRootIndex() (hash string, gen int64, err error) {
+	historyPath := path.Join(p.fs.getUserBlobPath(p.uid), historyFile)
+	lock, err := lockHistory(historyPath, true)
+	if err != nil {
+		return "", 0, err
+	}
+	defer lock.Unlock()
 	r, gen, _, _, err := p.fs.LoadBlob(p.uid, rootBlob)
 	if err == ErrorNotFound {
 		log.Info("root not found")

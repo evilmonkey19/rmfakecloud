@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useHistory, useParams } from "react-router-dom";
+import { Link, useHistory, useLocation, useParams } from "react-router-dom";
 
 import {
   CheckIcon,
@@ -249,6 +249,7 @@ export function DocumentCard({
   onDragEnd,
 }) {
   const meta = metaText(entry);
+  const location = useLocation();
   if (trashMode) {
     return (
       <div className={styles.itemWithMenu}>
@@ -288,7 +289,10 @@ export function DocumentCard({
   }
   return (
     <Link
-      to={`/doc/${encodeURIComponent(entry.id)}`}
+      to={{
+        pathname: `/doc/${encodeURIComponent(entry.id)}`,
+        state: { from: `${location.pathname}${location.search}` },
+      }}
       className={`${styles.card}${selected ? ` ${styles.cardSelected}` : ""}${
         entry._dragging ? ` ${styles.dragging}` : ""
       }`}
@@ -345,6 +349,7 @@ export function ListRow({
   organize,
 }) {
   const importState = useImport();
+  const location = useLocation();
   const isFolder = kind === "folder";
   if (trashMode) {
     return (
@@ -386,7 +391,10 @@ export function ListRow({
       to={
         isFolder
           ? `/folder/${encodeURIComponent(entry.id)}`
-          : `/doc/${encodeURIComponent(entry.id)}`
+          : {
+              pathname: `/doc/${encodeURIComponent(entry.id)}`,
+              state: { from: `${location.pathname}${location.search}` },
+            }
       }
       className={`${styles.listRow}${selected ? ` ${styles.listRowSelected}` : ""}${
         dropActive ? ` ${styles.dropTarget}` : ""
@@ -630,6 +638,18 @@ export default function LibraryPage({ mode = "root" }) {
   } = library;
   const params = useParams();
   const history = useHistory();
+  const location = useLocation();
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(
+        "rm.library.path",
+        `${location.pathname}${location.search}`
+      );
+    } catch (err) {
+      // storage unavailable
+    }
+  }, [location.pathname, location.search]);
 
   const folderId = mode === "folder" ? params.id : null;
   const folder = folderId ? byId.get(folderId) : null;

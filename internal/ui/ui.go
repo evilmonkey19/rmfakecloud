@@ -71,6 +71,7 @@ type blobHandler interface {
 	SetBlobDocumentsPinned(uid string, ids []string, pinned bool) (err error)
 	UpdateBlobDocumentTags(uid string, ids []string, add, remove []string) (err error)
 	DuplicateBlobDocuments(uid string, ids []string) (created []string, err error)
+	UpdateBlobDocumentProgress(uid, docID string, page int) error
 	DeleteBlobDocument(uid, docID string) (err error)
 	TrashBlobDocument(uid, docID string) (err error)
 	RestoreBlobDocument(uid, docID string) (err error)
