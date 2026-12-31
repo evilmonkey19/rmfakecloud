@@ -136,9 +136,11 @@ func lineWidth(points []rm6.Point, tool int) float64 {
 	if count == 0 {
 		return defaultWidth(tool)
 	}
-	w := total / float64(count)
-	if w < 1 {
-		w = 1
+	// v6 stores widths in quarter units (v1 floats are scaled by four when
+	// parsed), so convert back to page units before drawing.
+	w := total / float64(count) / 4
+	if w < 0.5 {
+		w = 0.5
 	}
 	return w
 }
@@ -199,7 +201,7 @@ func pathForPoints(points []rm6.Point, mapX func(float64) float64) string {
 
 func maxYPoints(points []rm6.Point, maxY float64) float64 {
 	for _, p := range points {
-		w := float64(p.Width) / 2
+		w := float64(p.Width) / 8
 		if w < 1 {
 			w = 1
 		}
@@ -346,8 +348,8 @@ func finishSVG(b *svgBuilder, opts Options) ([]byte, error) {
 	var out strings.Builder
 	fmt.Fprintf(&out, `<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" role="img" aria-label="Page" style="text-rendering:geometricPrecision">`, PageWidth, height, PageWidth, height)
 	out.WriteString(`<style>`)
-	fmt.Fprintf(&out, `@font-face{font-family:'RM Sans';src:url('%srm-sans-regular.ttf') format('truetype');font-weight:400;font-style:normal}`+"\n", base)
-	fmt.Fprintf(&out, `@font-face{font-family:'RM Serif';src:url('%srm-serif-regular.ttf') format('truetype');font-weight:400;font-style:normal}`+"\n", base)
+	fmt.Fprintf(&out, `@font-face{font-family:'RM Sans';src:url('%sinter.ttf') format('truetype');font-weight:100 900;font-style:normal}`+"\n", base)
+	fmt.Fprintf(&out, `@font-face{font-family:'RM Serif';src:url('%splayfair-display.ttf') format('truetype');font-weight:400;font-style:normal}`+"\n", base)
 	out.WriteString(`</style>`)
 	if !opts.Transparent {
 		fmt.Fprintf(&out, `<rect x="0" y="0" width="%d" height="%d" fill="#ffffff"/>`, PageWidth, height)

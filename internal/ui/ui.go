@@ -80,6 +80,7 @@ type ReactAppWrapper struct {
 	blobHandler   blobHandler
 	roomManager   *screenshare.RoomManager
 	mqtt          mqttBridge
+	library       *libraryBuilder
 }
 
 // hack for serving index.html on /
@@ -125,6 +126,7 @@ func New(cfg *config.Config,
 		roomManager: roomManager,
 		mqtt:        mqttBroker,
 	}
+	staticWrapper.library = newLibraryBuilder(staticWrapper.readBlob)
 	return &staticWrapper
 }
 

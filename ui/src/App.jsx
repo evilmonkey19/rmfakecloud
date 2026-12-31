@@ -11,7 +11,6 @@ import PasscodeResets, { PasscodeResetsProvider } from "./components/PasscodeRes
 
 import Login from "./pages/Login";
 import Connect from "./pages/Connect";
-import Documents from "./pages/Documents";
 import Integrations from "./pages/Integrations";
 import Profile from "./pages/Profile";
 import Admin from "./pages/Admin";
@@ -19,11 +18,12 @@ import ScreenShare from "./pages/ScreenShare";
 import NoMatch from "./pages/404";
 import {
   EntryPlaceholder,
-  FilterPlaceholder,
   SearchPlaceholder,
   TagsPlaceholder,
   TrashPlaceholder,
 } from "./pages/Placeholder";
+import LibraryPage from "./pages/Library";
+import { LibraryProvider } from "./library/store";
 import DevPage from "./pages/DevPage";
 
 import "react-toastify/dist/ReactToastify.css";
@@ -57,41 +57,35 @@ function AppContent() {
   );
 }
 
-function DocumentsHost({ title }) {
-  return (
-    <div className="rm-documents-host">
-      {title && <h1 className="rm-page-title">{title}</h1>}
-      <div className="rm-documents-frame">
-        <Documents />
-      </div>
-    </div>
-  );
-}
-
 function ShellRoutes() {
   return (
     <PasscodeResetsProvider>
-      <AppShell>
-        <PasscodeResets />
-        <Switch>
-          <Route exact path="/" render={() => <DocumentsHost title="My files" />} />
-          <Route
-            path="/documents/:itemId?"
-            render={() => <DocumentsHost title="Documents" />}
-          />
-          <Route path="/folder/:id" render={() => <EntryPlaceholder kind="folder" />} />
-          <Route path="/filter/:filter" component={FilterPlaceholder} />
-          <Route path="/tags" component={TagsPlaceholder} />
-          <Route path="/trash" component={TrashPlaceholder} />
-          <Route path="/search" component={SearchPlaceholder} />
-          <Route path="/doc/:id" render={() => <EntryPlaceholder kind="doc" />} />
-          <Route path="/integrations" component={Integrations} />
-          <Route path="/profile" component={Profile} />
-          <Route path="/screenshare" component={ScreenShare} />
-          <PrivateRoute path="/admin" roles={[Role.Admin]} component={Admin} />
-          <Route component={NoMatch} />
-        </Switch>
-      </AppShell>
+      <LibraryProvider>
+        <AppShell>
+          <PasscodeResets />
+          <Switch>
+            <Route exact path="/" render={() => <LibraryPage mode="root" />} />
+            <Route
+              path="/documents/:itemId?"
+              render={() => <LibraryPage mode="root" />}
+            />
+            <Route path="/folder/:id" render={() => <LibraryPage mode="folder" />} />
+            <Route path="/filter/:filter" render={() => <LibraryPage mode="filter" />} />
+            <Route path="/tags" component={TagsPlaceholder} />
+            <Route path="/trash" component={TrashPlaceholder} />
+            <Route path="/search" component={SearchPlaceholder} />
+            <Route path="/doc/:id" render={() => <EntryPlaceholder kind="doc" />} />
+            <Route path="/connect" component={Connect} />
+            <Route path="/pair/app" component={Connect} />
+            <Route path="/pair" component={Connect} />
+            <Route path="/integrations" component={Integrations} />
+            <Route path="/profile" component={Profile} />
+            <Route path="/screenshare" component={ScreenShare} />
+            <PrivateRoute path="/admin" roles={[Role.Admin]} component={Admin} />
+            <Route component={NoMatch} />
+          </Switch>
+        </AppShell>
+      </LibraryProvider>
     </PasscodeResetsProvider>
   );
 }

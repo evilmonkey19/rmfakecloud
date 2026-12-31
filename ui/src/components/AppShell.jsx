@@ -36,11 +36,14 @@ function myFilesActive(pathname) {
   );
 }
 
-function AccountMenu({ onNavigate }) {
+function AccountMenu({ onNavigate, variant }) {
   const { state, dispatch } = useAuthState();
   const { resets } = usePasscodeResets();
   const history = useHistory();
   const [open, setOpen] = useState(false);
+  const [compact, setCompact] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(max-width: 700px)").matches
+  );
   const rootRef = useRef(null);
   const buttonRef = useRef(null);
   const user = state.user;
@@ -52,6 +55,14 @@ function AccountMenu({ onNavigate }) {
   const isAdmin = Boolean(user && user.Roles && user.Roles.includes("Admin"));
   const userId = (user && (user.UserID || user.Email)) || "";
   const initials = String(userId).slice(0, 2).toUpperCase() || "?";
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 700px)");
+    const update = () => setCompact(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -87,7 +98,10 @@ function AccountMenu({ onNavigate }) {
   };
 
   return (
-    <div className={styles.account} ref={rootRef}>
+    <div
+      className={`${styles.account}${variant === "top" ? ` ${styles.accountTop}` : ""}`}
+      ref={rootRef}
+    >
       <button
         type="button"
         ref={buttonRef}
@@ -97,7 +111,9 @@ function AccountMenu({ onNavigate }) {
         aria-label={
           pendingResets > 0
             ? `Account menu, ${resetAnnouncement}`
-            : "Account menu"
+            : compact
+              ? "Account"
+              : "Account menu"
         }
         onClick={() => setOpen((value) => !value)}
       >
@@ -243,7 +259,7 @@ function NewFolderDialog({ open, onClose }) {
   );
 }
 
-function TopBar({ onMenu, menuOpen }) {
+function TopBar({ onMenu, menuOpen, onNavigate }) {
   const history = useHistory();
   const fileInputRef = useRef(null);
   const [folderDialogOpen, setFolderDialogOpen] = useState(false);
@@ -326,6 +342,10 @@ function TopBar({ onMenu, menuOpen }) {
           aria-label="Import files"
           tabIndex={-1}
         />
+      </div>
+
+      <div className={styles.topAccount}>
+        <AccountMenu onNavigate={onNavigate} variant="top" />
       </div>
 
       <button
@@ -442,7 +462,6 @@ export default function AppShell({ children }) {
         </nav>
 
         <div className={styles.sidebarBottom}>
-          <AccountMenu onNavigate={closeDrawer} />
           <NavLink
             to="/trash"
             className={styles.navRow}
@@ -464,7 +483,7 @@ export default function AppShell({ children }) {
       )}
 
       <div className={styles.main}>
-        <TopBar onMenu={() => setDrawerOpen((value) => !value)} menuOpen={drawerOpen} />
+        <TopBar onMenu={() => setDrawerOpen((value) => !value)} menuOpen={drawerOpen} onNavigate={closeDrawer} />
         <main id="main-content" className={styles.content}>
           {children}
         </main>

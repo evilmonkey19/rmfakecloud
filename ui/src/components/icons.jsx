@@ -150,3 +150,43 @@ export function ChevronDownIcon(props) {
     </Svg>
   );
 }
+
+export function FolderFilledIcon(props) {
+  return (
+    <Svg {...props} fill="currentColor" stroke="none">
+      <path d="M0.5 5.2A1.6 1.6 0 0 1 2.1 3.6h5.6c.5 0 1 .2 1.35.58l1.7 1.86h9.15A1.6 1.6 0 0 1 22.9 7.64v11.6a1.7 1.7 0 0 1-1.7 1.7H2.2a1.7 1.7 0 0 1-1.7-1.7V5.2z" />
+    </Svg>
+  );
+}
+
+export function StarFilledIcon(props) {
+  return (
+    <Svg {...props} fill="currentColor" stroke="none">
+      <path d="M12 2.6l2.78 5.63 6.22.9-4.5 4.39 1.06 6.2L12 16.8l-5.56 2.92 1.06-6.2L3 9.13l6.22-.9L12 2.6z" />
+    </Svg>
+  );
+}
+
+export function ChevronLeftIcon(props) {
+  return (
+    <Svg {...props}>
+      <path d="M14.5 5.5L8 12l6.5 6.5" />
+    </Svg>
+  );
+}
+
+export function ChevronWideIcon(props) {
+  return (
+    <Svg {...props} strokeWidth="2">
+      <path d="M5 9l7 7 7-7" />
+    </Svg>
+  );
+}
+
+export function CheckIcon(props) {
+  return (
+    <Svg {...props}>
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
+    </Svg>
+  );
+}
