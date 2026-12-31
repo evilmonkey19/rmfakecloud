@@ -31,6 +31,7 @@ type backend interface {
 }
 type codeGenerator interface {
 	NewCode(string) (string, error)
+	CodeValidity() time.Duration
 }
 
 type documentHandler interface {

@@ -17,6 +17,9 @@ type inMemoryCodeConnector struct {
 	codeValidity time.Duration
 }
 
+// DefaultCodeValidity is how long a one-time device code stays valid.
+const DefaultCodeValidity = 5 * time.Minute
+
 // CodeConnector matches a code to users
 type CodeConnector interface {
 	//NewCode generates one time code for a user
@@ -24,16 +27,26 @@ type CodeConnector interface {
 
 	//ConsumeCode a code and returns the uid if ofound
 	ConsumeCode(code string) (uid string, err error)
+
+	//CodeValidity returns how long a newly generated code stays valid
+	CodeValidity() time.Duration
 }
 
 // NewCodeConnector constructor
 func NewCodeConnector() CodeConnector {
+	return newCodeConnector(DefaultCodeValidity)
+}
+
+func newCodeConnector(validity time.Duration) *inMemoryCodeConnector {
 	return &inMemoryCodeConnector{
 		dict:         make(map[string]string),
 		uids:         make(map[string]string),
-		codeValidity: time.Minute * 5,
+		codeValidity: validity,
 	}
+}
 
+func (conn *inMemoryCodeConnector) CodeValidity() time.Duration {
+	return conn.codeValidity
 }
 
 func (conn *inMemoryCodeConnector) NewCode(uid string) (string, error) {
@@ -48,8 +61,9 @@ func (conn *inMemoryCodeConnector) NewCode(uid string) (string, error) {
 	}
 	conn.uids[uid] = code
 	conn.lock.Unlock()
+	validity := conn.codeValidity
 	go func() {
-		<-time.After(conn.codeValidity)
+		<-time.After(validity)
 		if _, err := conn.ConsumeCode(code); err == nil {
 			log.Infof("removed unused code: %s for uid: %s ", code, uid)
 		}

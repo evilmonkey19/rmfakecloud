@@ -22,7 +22,13 @@ class ApiServices {
     })
       .then((r) => {
         if (!r.ok) {
-          throw new Error(r.statusText);
+          const error = new Error(
+            r.status === 401
+              ? "Incorrect email or password."
+              : "The server could not complete the request. Please try again."
+          );
+          error.status = r.status;
+          throw error;
         }
         return r.text();
       })
@@ -117,6 +123,24 @@ class ApiServices {
   }
   getCode() {
     return fetch(`${constants.ROOT_URL}/newcode`, {
+      method: "GET",
+      headers: this.header(),
+    }).then((r) => {
+      handleError(r);
+      return r.json();
+    });
+  }
+  getServerInfo() {
+    return fetch(`${constants.ROOT_URL}/info`, {
+      method: "GET",
+      headers: this.header(),
+    }).then((r) => {
+      handleError(r);
+      return r.json();
+    });
+  }
+  getConnectCode() {
+    return fetch(`${constants.ROOT_URL}/connect/code`, {
       method: "GET",
       headers: this.header(),
     }).then((r) => {

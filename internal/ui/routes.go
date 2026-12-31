@@ -43,6 +43,7 @@ func (app *ReactAppWrapper) RegisterRoutes(router *gin.Engine) {
 	})
 
 	r := router.Group("/ui/api")
+	r.GET("info", app.serverInfo)
 	r.POST("register", app.register)
 	r.POST("login", app.login)
 	r.GET("logout", func(c *gin.Context) {
@@ -63,6 +64,7 @@ func (app *ReactAppWrapper) RegisterRoutes(router *gin.Engine) {
 	})
 
 	auth.GET("newcode", app.newCode)
+	auth.GET("connect/code", app.connectCode)
 
 	// passcode (PIN) reset approval
 	auth.GET("passcode/resets", app.listPasscodeResets)

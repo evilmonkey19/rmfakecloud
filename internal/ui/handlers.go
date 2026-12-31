@@ -219,6 +219,46 @@ func (app *ReactAppWrapper) changePassword(c *gin.Context) {
 	c.JSON(http.StatusOK, user)
 }
 
+// serverInfo exposes the minimal public instance state needed by the login page.
+func (app *ReactAppWrapper) serverInfo(c *gin.Context) {
+	users, err := app.userStorer.GetUsers()
+	if err != nil {
+		log.Error(uiLogger, "unable to list users: ", err)
+	}
+	hasUsers := err == nil && len(users) > 0
+	c.JSON(http.StatusOK, gin.H{
+		"hasUsers":         hasUsers,
+		"firstUser":        !hasUsers,
+		"registrationOpen": app.cfg.RegistrationOpen,
+	})
+}
+
+// connectCode creates a one-time device code and returns its server-side expiry.
+func (app *ReactAppWrapper) connectCode(c *gin.Context) {
+	uid := userID(c)
+
+	user, err := app.userStorer.GetUser(uid)
+	if err != nil {
+		log.Error("Unable to find user: ", err)
+		c.AbortWithStatusJSON(http.StatusInternalServerError, viewmodel.NewErrorResponse(err.Error()))
+		return
+	}
+
+	validity := app.codeConnector.CodeValidity()
+	code, err := app.codeConnector.NewCode(user.ID)
+	if err != nil {
+		log.Error("Unable to generate new device code: ", err)
+		c.AbortWithStatusJSON(http.StatusInternalServerError, viewmodel.NewErrorResponse("Unable to generate new code"))
+		return
+	}
+
+	expires := time.Now().Add(validity).UTC()
+	c.JSON(http.StatusOK, gin.H{
+		"code":      code,
+		"expiresAt": expires.Format(time.RFC3339Nano),
+	})
+}
+
 func (app *ReactAppWrapper) newCode(c *gin.Context) {
 	uid := userID(c)
 

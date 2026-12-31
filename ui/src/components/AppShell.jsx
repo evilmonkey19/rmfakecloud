@@ -7,6 +7,7 @@ import ScreenShareInvite from "./ScreenShareInvite";
 import apiService from "../services/api.service";
 import { logout } from "../common/actions";
 import { useAuthState } from "../common/useAuthContext";
+import { usePasscodeResets } from "./PasscodeResets";
 import {
   ChevronDownIcon,
   CloseIcon,
@@ -37,11 +38,17 @@ function myFilesActive(pathname) {
 
 function AccountMenu({ onNavigate }) {
   const { state, dispatch } = useAuthState();
+  const { resets } = usePasscodeResets();
   const history = useHistory();
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
   const buttonRef = useRef(null);
   const user = state.user;
+  const pendingResets = resets.length;
+  const resetAnnouncement =
+    pendingResets === 1
+      ? "1 passcode reset request"
+      : `${pendingResets} passcode reset requests`;
   const isAdmin = Boolean(user && user.Roles && user.Roles.includes("Admin"));
   const userId = (user && (user.UserID || user.Email)) || "";
   const initials = String(userId).slice(0, 2).toUpperCase() || "?";
@@ -87,17 +94,33 @@ function AccountMenu({ onNavigate }) {
         className={styles.accountButton}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label="Account menu"
+        aria-label={
+          pendingResets > 0
+            ? `Account menu, ${resetAnnouncement}`
+            : "Account menu"
+        }
         onClick={() => setOpen((value) => !value)}
       >
-        <span className={styles.avatar} aria-hidden="true">
-          {initials}
+        <span className={styles.avatarWrap} aria-hidden="true">
+          <span className={styles.avatar}>{initials}</span>
+          {pendingResets > 0 && (
+            <span className={styles.badge}>{pendingResets}</span>
+          )}
         </span>
         <span className={styles.accountName}>{userId}</span>
         <ChevronDownIcon size={18} />
       </button>
+      <span className={styles.srOnly} role="status" aria-live="polite">
+        {pendingResets > 0 ? resetAnnouncement : ""}
+      </span>
       {open && (
         <div className={styles.accountMenu} role="menu" aria-label="Account">
+          {pendingResets > 0 && (
+            <div className={styles.menuNotice}>
+              <span className={styles.noticeDot} aria-hidden="true" />
+              {resetAnnouncement}
+            </div>
+          )}
           <Link className={styles.menuItem} role="menuitem" to="/screenshare" onClick={go}>
             Screen Share
           </Link>
