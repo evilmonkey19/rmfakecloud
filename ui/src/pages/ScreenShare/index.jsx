@@ -1,9 +1,18 @@
-
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Container, Alert, Spinner, Button } from "react-bootstrap";
-import { BsGearFill, BsFullscreenExit, BsArrowCounterclockwise, BsArrowClockwise } from "react-icons/bs";
+import { Link } from "react-router-dom";
+import { Spinner } from "react-bootstrap";
+import {
+  BsArrowClockwise,
+  BsArrowCounterclockwise,
+  BsFullscreen,
+  BsFullscreenExit,
+  BsPalette,
+  BsPencilFill,
+  BsStopFill,
+} from "react-icons/bs";
 import pako from "pako";
 import constants from "../../common/constants";
+import styles from "./ScreenShare.module.scss";
 
 const MSG = {
   FRAMEBUFFER: 0,
@@ -123,22 +132,67 @@ function parseMessage(data) {
   }
 }
 
+function unwrapSignal(raw) {
+  let value = raw;
+  if (typeof value === "string") {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return value;
+    }
+  }
+  let guard = 0;
+  while (
+    guard < 4 &&
+    value &&
+    typeof value === "object" &&
+    value.type === undefined &&
+    value.payload !== undefined
+  ) {
+    value = value.payload;
+    guard += 1;
+  }
+  return value;
+}
+
+function unwrapTransport(raw) {
+  let value = unwrapSignal(raw);
+  if (value && value.type === "webtrc" && value.payload !== undefined) {
+    value = unwrapSignal(value.payload);
+  }
+  return value;
+}
+
 const STATUS = {
   WAITING: "waiting",
   CONNECTING: "connecting",
   STREAMING: "streaming",
   ERROR: "error",
+  ENDED: "ended",
 };
 
 const BACKDROP_PRESETS = {
+  neutral: "#E5E5E5",
   white: "#FFFFFF",
   "off-white": "#F9F6F1",
   gray: "#2D2D2D",
   black: "#000000",
 };
 
+const BACKDROP_LABELS = {
+  neutral: "Light gray",
+  white: "White",
+  "off-white": "Off-white",
+  gray: "Dark gray",
+  black: "Black",
+};
+
 function getBackdrop() {
-  return localStorage.getItem("screenshare-backdrop") || "black";
+  const stored = localStorage.getItem("screenshare-backdrop");
+  if (stored && (BACKDROP_PRESETS[stored] || /^#[0-9a-fA-F]{6}$/.test(stored))) {
+    return stored;
+  }
+  return "neutral";
 }
 
 function setBackdropPref(val) {
@@ -175,59 +229,137 @@ function api(path, opts = {}) {
 export default function ScreenShare() {
   const [status, setStatus] = useState(STATUS.WAITING);
   const [errorMsg, setErrorMsg] = useState("");
-  const [poppedOut, setPoppedOut] = useState(false);
+  const [endedMsg, setEndedMsg] = useState("");
   const [manualRotation, setManualRotation] = useState(0);
+  const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
+  const [stageSize, setStageSize] = useState({ width: window.innerWidth, height: window.innerHeight });
   const [backdrop, setBackdrop] = useState(getBackdrop);
   const [customColor, setCustomColor] = useState(getCustomColor);
-  const [showControls, setShowControls] = useState(false);
-  const [pinnedPosition, setPinnedPosition] = useState(null);
-  const [controlsPosition, setControlsPosition] = useState("right");
-  const controlsRef = useRef(null);
-  const manualRotationRef = useRef(0);
+  const [pointerEnabled, setPointerEnabled] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
 
-  useEffect(() => {
-    if (!showControls) return;
-    const handler = (e) => {
-      if (controlsRef.current && !controlsRef.current.contains(e.target)) {
-        setShowControls(false);
-      }
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [showControls]);
-
-  useEffect(() => {
-    if (!poppedOut) return;
-    const check = () => {
-      const canvas = videoRef.current;
-      if (!canvas || !canvas.width || !canvas.height) return;
-      const rot = ((manualRotation % 360) + 360) % 360;
-      const isRotated = rot % 180 !== 0;
-      const aspect = isRotated ? canvas.height / canvas.width : canvas.width / canvas.height;
-      const vpAspect = (window.innerWidth - 50) / window.innerHeight;
-      setControlsPosition(aspect < vpAspect ? "right" : "top");
-    };
-    check();
-    window.addEventListener("resize", check);
-    return () => window.removeEventListener("resize", check);
-  }, [poppedOut, manualRotation]);
   const videoRef = useRef(null);
+  const stageRef = useRef(null);
+  const pointerRef = useRef(null);
+  const paletteRef = useRef(null);
   const pcRef = useRef(null);
   const dcRef = useRef(null);
   const roomIdRef = useRef(null);
-  const tabletClientIdRef = useRef(null);
+  const sessionRef = useRef(0);
+  const abortRef = useRef(null);
+  const manualRotationRef = useRef(0);
+  const pointerEnabledRef = useRef(false);
+  const updateCursorRef = useRef(() => {});
 
-  const cleanup = useCallback(() => {
-    dcRef.current = null;
+  useEffect(() => {
+    manualRotationRef.current = manualRotation;
+  }, [manualRotation]);
+
+  useEffect(() => {
+    pointerEnabledRef.current = pointerEnabled;
+    if (!pointerEnabled && pointerRef.current) {
+      pointerRef.current.style.display = "none";
+    } else if (pointerEnabled) {
+      updateCursorRef.current();
+    }
+  }, [pointerEnabled]);
+
+  useEffect(() => {
+    updateCursorRef.current();
+  }, [manualRotation, stageSize]);
+
+  const closePeer = useCallback(() => {
+    if (dcRef.current) {
+      try {
+        dcRef.current.close();
+      } catch {
+        // already closed
+      }
+      dcRef.current = null;
+    }
     if (pcRef.current) {
-      pcRef.current.close();
+      try {
+        pcRef.current.close();
+      } catch {
+        // already closed
+      }
       pcRef.current = null;
     }
-    roomIdRef.current = null;
   }, []);
 
+  const dispose = useCallback(() => {
+    sessionRef.current += 1;
+    if (abortRef.current) {
+      abortRef.current.abort();
+      abortRef.current = null;
+    }
+    closePeer();
+  }, [closePeer]);
+
+  const exitFullscreen = useCallback(() => {
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    }
+  }, []);
+
+  const toggleFullscreen = useCallback(async () => {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (stageRef.current?.requestFullscreen) {
+        await stageRef.current.requestFullscreen();
+      }
+    } catch {
+      // Full screen was denied; the share still fills the window.
+    }
+  }, []);
+
+  useEffect(() => {
+    const onChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+
+  useEffect(() => {
+    if (!paletteOpen) return undefined;
+    const onPointerDown = (event) => {
+      if (paletteRef.current && !paletteRef.current.contains(event.target)) {
+        setPaletteOpen(false);
+      }
+    };
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setPaletteOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [paletteOpen]);
+
+  useEffect(() => {
+    if (status !== STATUS.STREAMING) return undefined;
+    const measure = () => {
+      const el = stageRef.current;
+      if (!el) return;
+      setStageSize({ width: el.clientWidth, height: el.clientHeight });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    if (stageRef.current) observer.observe(stageRef.current);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [status]);
+
   const setupPeerConnection = useCallback(
-    (iceServers) => {
+    (iceServers, session) => {
       if (pcRef.current) pcRef.current.close();
 
       const config = {};
@@ -241,6 +373,16 @@ export default function ScreenShare() {
 
       const pc = new RTCPeerConnection(config);
       pcRef.current = pc;
+
+      const disposed = () => session !== sessionRef.current;
+
+      const finishRemote = () => {
+        if (disposed()) return;
+        dispose();
+        setEndedMsg("Your paper tablet stopped sharing. To present again, start Screen Share on your paper tablet.");
+        setStatus(STATUS.ENDED);
+        exitFullscreen();
+      };
 
       pc.ondatachannel = (event) => {
         const dc = event.channel;
@@ -256,16 +398,18 @@ export default function ScreenShare() {
         let rotation = 0;
         const assembler = new FrameAssembler();
 
-        function updateCursor() {
-          const cursor = document.getElementById("pen-cursor");
-          if (!cursor || !canvas) return;
-          if (lastPenX === 0 && lastPenY === 0) {
+        function placeCursorAtPen() {
+          const cursor = pointerRef.current;
+          const currentCanvas = videoRef.current;
+          if (!cursor || !currentCanvas) return;
+          if (!pointerEnabledRef.current || (lastPenX === 0 && lastPenY === 0)) {
             cursor.style.display = "none";
             return;
           }
-          const rect = canvas.getBoundingClientRect();
-          const cw = canvas.width;
-          const ch = canvas.height;
+          const rect = currentCanvas.getBoundingClientRect();
+          const cw = currentCanvas.width;
+          const ch = currentCanvas.height;
+          if (!cw || !ch) return;
           const rot = ((manualRotationRef.current % 360) + 360) % 360;
           const isLandscape = rot === 90 || rot === 270;
           const renderedW = isLandscape ? rect.height : rect.width;
@@ -276,7 +420,7 @@ export default function ScreenShare() {
           const cx = (lastPenX - cw / 2) * scaleX;
           const cy = (lastPenY - ch / 2) * scaleY;
 
-          const rad = rot * Math.PI / 180;
+          const rad = (rot * Math.PI) / 180;
           const rx = cx * Math.cos(rad) - cy * Math.sin(rad);
           const ry = cx * Math.sin(rad) + cy * Math.cos(rad);
 
@@ -284,27 +428,22 @@ export default function ScreenShare() {
           const screenY = rect.top + rect.height / 2 + ry;
 
           cursor.style.display = "block";
-          cursor.style.left = (screenX - 4) + "px";
-          cursor.style.top = (screenY - 4) + "px";
+          cursor.style.left = `${screenX - 6}px`;
+          cursor.style.top = `${screenY - 6}px`;
         }
 
+        updateCursorRef.current = placeCursorAtPen;
+
         dc.onopen = () => {
+          if (disposed()) return;
           const header = new TextEncoder().encode("reMarkable");
           const buf = new ArrayBuffer(header.length + 2);
           new Uint8Array(buf).set(header);
           dc.send(buf);
-          pc.getStats().then(stats => {
-            stats.forEach(s => {
-              if (s.type === "candidate-pair" && s.state === "succeeded") {
-                const local = stats.get(s.localCandidateId);
-                const remote = stats.get(s.remoteCandidateId);
-                console.log("[screenshare] peer:", remote?.address, s.nominated ? "(active)" : "");
-              }
-            });
-          });
         };
 
         dc.onmessage = (e) => {
+          if (disposed()) return;
           const data = e.data;
           if (!(data instanceof ArrayBuffer)) return;
 
@@ -322,6 +461,7 @@ export default function ScreenShare() {
                   canvas.height = screenHeight;
                   ctx = canvas.getContext("2d", { willReadFrequently: true });
                 }
+                setCanvasSize({ width: screenWidth, height: screenHeight });
                 setStatus(STATUS.STREAMING);
                 break;
               }
@@ -329,12 +469,21 @@ export default function ScreenShare() {
                 if (!ctx) break;
                 for (const rect of msg.rects) {
                   const { width: w, height: h } = rect.imageData;
-                  if (rect.x === 0 && rect.y === 0 &&
-                      w >= screenWidth * 0.9 && h >= screenHeight * 0.9) {
+                  if (
+                    rect.x === 0 &&
+                    rect.y === 0 &&
+                    w >= screenWidth * 0.9 &&
+                    h >= screenHeight * 0.9 &&
+                    (w !== screenWidth || h !== screenHeight)
+                  ) {
                     screenWidth = w;
                     screenHeight = h;
-                    canvas.width = screenWidth;
-                    canvas.height = screenHeight;
+                    if (canvas) {
+                      canvas.width = screenWidth;
+                      canvas.height = screenHeight;
+                      ctx = canvas.getContext("2d", { willReadFrequently: true });
+                    }
+                    setCanvasSize({ width: screenWidth, height: screenHeight });
                   }
                   ctx.putImageData(rect.imageData, rect.x, rect.y);
                 }
@@ -344,7 +493,7 @@ export default function ScreenShare() {
                 if (!ctx) break;
                 lastPenX = msg.x;
                 lastPenY = msg.y;
-                updateCursor();
+                placeCursorAtPen();
                 break;
               }
               case MSG.ROTATION: {
@@ -352,24 +501,27 @@ export default function ScreenShare() {
                 if (newRotation !== rotation) {
                   const prev = rotation;
                   rotation = newRotation;
-                  setManualRotation(r => r + ((newRotation - prev + 540) % 360 - 180));
+                  setManualRotation((r) => r + (((newRotation - prev + 540) % 360) - 180));
                 }
                 break;
               }
-              case MSG.SHUTDOWN:
+              case MSG.SHUTDOWN: {
+                finishRemote();
+                break;
+              }
               case MSG.PING:
+                break;
+              default:
                 break;
             }
           } catch (err) {
-            console.error("[screenshare] message error:", err);
             assembler.reset();
+            console.warn("[screenshare] message error:", err);
           }
         };
 
         dc.onclose = () => {
-          if (!disconnectedRef.current) {
-            setStatus(STATUS.WAITING);
-          }
+          if (!disposed()) finishRemote();
         };
       };
 
@@ -377,84 +529,141 @@ export default function ScreenShare() {
       // The SDP answer already contains our ICE info for LAN connectivity.
       pc.onicecandidate = () => {};
 
-      pc.oniceconnectionstatechange = () =>
-
       pc.onconnectionstatechange = () => {
-
-        if (
-          pc.connectionState === "failed" ||
-          pc.connectionState === "disconnected"
-        ) {
-          cleanup();
-          if (!disconnectedRef.current) {
-            setStatus(STATUS.WAITING);
-          }
+        if (disposed()) return;
+        if (pc.connectionState === "failed") {
+          dispose();
+          setErrorMsg("Make sure your paper tablet is connected to the cloud, then try again.");
+          setStatus(STATUS.ERROR);
+          exitFullscreen();
+        } else if (pc.connectionState === "disconnected") {
+          window.setTimeout(() => {
+            if (!disposed() && pc.connectionState === "disconnected") {
+              dispose();
+              setErrorMsg("The connection to your paper tablet was lost. Make sure it is connected to the cloud, then try again.");
+              setStatus(STATUS.ERROR);
+              exitFullscreen();
+            }
+          }, 2000);
         }
       };
 
       return pc;
     },
-    [cleanup]
+    [dispose, exitFullscreen]
   );
 
   const joinRoom = useCallback(async () => {
-    try {
-      setStatus(STATUS.CONNECTING);
+    dispose();
+    const session = sessionRef.current;
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setErrorMsg("");
+    setEndedMsg("");
+    setCanvasSize({ width: 0, height: 0 });
+    setStatus(STATUS.CONNECTING);
 
-      const offerRes = await api("offer");
-      if (!offerRes.ok) throw new Error("Failed to get offer from device");
+    const fail = (message) => {
+      if (session !== sessionRef.current) return;
+      closePeer();
+      if (abortRef.current === controller) abortRef.current = null;
+      setErrorMsg(message);
+      setStatus(STATUS.ERROR);
+      exitFullscreen();
+    };
+
+    try {
+      const offerRes = await api("offer", { signal: controller.signal });
+      if (session !== sessionRef.current) return;
+      if (!offerRes.ok) {
+        if (offerRes.status === 404) {
+          fail("Screen sharing has ended. Start Screen Share again from your paper tablet.");
+        } else if (offerRes.status === 504) {
+          fail("Your paper tablet didn't respond. Make sure your paper tablet is connected to the cloud, then try again.");
+        } else {
+          fail("Make sure your paper tablet is connected to the cloud, then try again.");
+        }
+        return;
+      }
 
       const data = await offerRes.json();
+      if (session !== sessionRef.current) return;
       roomIdRef.current = data.roomId;
 
-      const pc = setupPeerConnection(data.iceServers);
-
+      const pc = setupPeerConnection(data.iceServers, session);
       const msgs = data.messages || [];
-      const offerMsg = msgs.find(m => {
-        let p = m.payload;
-        if (p && p.type === "webtrc" && p.payload) p = p.payload;
-        return p && p.type === "offer";
-      });
 
-      if (!offerMsg) throw new Error("No offer received from device");
+      let offerMsg = null;
+      let offerPayload = null;
+      for (const m of msgs) {
+        const inner = unwrapTransport(m.payload);
+        if (inner && inner.type === "offer") {
+          offerMsg = m;
+          offerPayload = inner;
+          break;
+        }
+      }
 
-      if (offerMsg.clientId) tabletClientIdRef.current = offerMsg.clientId;
-      let offerPayload = offerMsg.payload;
-      if (offerPayload.type === "webtrc") offerPayload = offerPayload.payload;
+      if (!offerMsg || !offerPayload) {
+        fail("Your paper tablet didn't send the document. Make sure your paper tablet is connected to the cloud, then try again.");
+        return;
+      }
 
-      const sdp = offerPayload.description || offerPayload.sdp;
+      let sdp = offerPayload.description || offerPayload.sdp;
+      if (sdp && typeof sdp === "object") {
+        sdp = sdp.sdp;
+      }
+      if (!sdp) {
+        fail("Your paper tablet sent an incomplete share. Start Screen Share again from your paper tablet.");
+        return;
+      }
+
       await pc.setRemoteDescription(new RTCSessionDescription({ type: "offer", sdp }));
+      if (session !== sessionRef.current) return;
 
-      for (const msg of msgs) {
-        let inner = msg.payload;
-        if (!inner) continue;
-        if (inner.type === "webtrc" && inner.payload) inner = inner.payload;
-        if (inner.type === "candidate") {
-          await pc.addIceCandidate(new RTCIceCandidate({
-            candidate: inner.candidate,
-            sdpMid: inner.mid || "0",
-          }));
+      for (const m of msgs) {
+        const inner = unwrapTransport(m.payload);
+        if (inner && inner.type === "candidate" && inner.candidate) {
+          const candidate = typeof inner.candidate === "string" ? inner.candidate : inner.candidate.candidate;
+          if (!candidate) continue;
+          try {
+            await pc.addIceCandidate(
+              new RTCIceCandidate({
+                candidate,
+                sdpMid: inner.mid || inner.sdpMid || "0",
+                sdpMLineIndex: inner.mldIndex ?? inner.sdpMLineIndex,
+              })
+            );
+          } catch {
+            // Some browsers reject duplicate or end-of-candidates entries; the SDP still connects.
+          }
         }
       }
 
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
+      if (session !== sessionRef.current) return;
 
       // Wait for ICE gathering to complete so relay candidates are in the SDP
       if (pc.iceGatheringState !== "complete") {
         await new Promise((resolve) => {
+          let settled = false;
+          const finish = () => {
+            if (settled) return;
+            settled = true;
+            pc.removeEventListener("icegatheringstatechange", check);
+            resolve();
+          };
           const check = () => {
-            if (pc.iceGatheringState === "complete") {
-              pc.removeEventListener("icegatheringstatechange", check);
-              resolve();
-            }
+            if (pc.iceGatheringState === "complete") finish();
           };
           pc.addEventListener("icegatheringstatechange", check);
-          setTimeout(resolve, 5000);
+          setTimeout(finish, 5000);
         });
       }
+      if (session !== sessionRef.current) return;
 
-      await api(`room/${data.roomId}/answer`, {
+      const answerRes = await api(`room/${data.roomId}/answer`, {
         method: "POST",
         body: JSON.stringify({
           targetClientId: offerMsg.clientId,
@@ -464,253 +673,348 @@ export default function ScreenShare() {
           },
         }),
       });
-    } catch (e) {
-      setErrorMsg(e.message);
-      setStatus(STATUS.ERROR);
+      if (session !== sessionRef.current) return;
+      if (!answerRes.ok) {
+        fail("Make sure your paper tablet is connected to the cloud, then try again.");
+      }
+    } catch (err) {
+      if (err?.name === "AbortError") return;
+      if (session !== sessionRef.current) return;
+      console.warn("[screenshare] connect error:", err);
+      fail("Make sure your paper tablet is connected to the cloud, then try again.");
     }
-  }, [setupPeerConnection]);
+  }, [closePeer, dispose, exitFullscreen, setupPeerConnection]);
 
   useEffect(() => {
-    if (status !== STATUS.WAITING) return;
-
-    const check = setInterval(async () => {
-      const r = await api("room").catch(() => null);
-      if (r?.ok) {
-        clearInterval(check);
-        joinRoom();
+    if (status !== STATUS.WAITING && status !== STATUS.ENDED) return undefined;
+    let cancelled = false;
+    let inFlight = false;
+    const check = async () => {
+      if (cancelled || inFlight) return;
+      inFlight = true;
+      try {
+        const r = await api("active");
+        if (r.ok) {
+          const data = await r.json();
+          if (!cancelled && data?.active) {
+            cancelled = true;
+            setEndedMsg("");
+            joinRoom();
+          }
+        }
+      } catch {
+        // Keep waiting quietly while offline or between sessions.
+      } finally {
+        inFlight = false;
       }
-    }, 2000);
-
-    return () => clearInterval(check);
+    };
+    check();
+    const timer = setInterval(check, 1000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
   }, [status, joinRoom]);
 
-  useEffect(() => { manualRotationRef.current = manualRotation; }, [manualRotation]);
-  useEffect(() => cleanup, [cleanup]);
+  useEffect(() => {
+    return () => {
+      dispose();
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+    };
+  }, [dispose]);
 
-  const disconnectedRef = useRef(false);
-
-  const disconnect = () => {
-    if (dcRef.current && dcRef.current.readyState === "open") {
-      const buf = new ArrayBuffer(4);
-      new DataView(buf).setInt32(0, 0x65, false);
-      dcRef.current.send(buf);
+  const stopSharing = () => {
+    const dc = dcRef.current;
+    if (dc && dc.readyState === "open") {
+      try {
+        const buf = new ArrayBuffer(4);
+        new DataView(buf).setInt32(0, 0x65, false);
+        dc.send(buf);
+      } catch {
+        // channel already closing
+      }
     }
-    cleanup();
-    setPoppedOut(false);
-    setShowControls(false);
-    disconnectedRef.current = true;
-    setStatus(STATUS.ERROR);
-    setErrorMsg("Disconnected. Start a new screenshare session from the tablet to reconnect.");
+    const roomId = roomIdRef.current;
+    dispose();
+    roomIdRef.current = null;
+    if (roomId) {
+      api(`room/${roomId}`, { method: "DELETE" }).catch(() => {});
+    }
+    setPaletteOpen(false);
+    setPointerEnabled(false);
+    setEndedMsg("You stopped sharing your screen. To present again, start Screen Share on your paper tablet.");
+    setStatus(STATUS.ENDED);
+    exitFullscreen();
   };
 
-  const reconnect = () => {
-    disconnectedRef.current = false;
+  const retry = () => {
+    setErrorMsg("");
     setStatus(STATUS.WAITING);
   };
 
+  const shareAgain = () => {
+    setEndedMsg("");
+    setStatus(STATUS.WAITING);
+  };
+
+  const handlePointerMove = (event) => {
+    if (!pointerEnabled || status !== STATUS.STREAMING) return;
+    const cursor = pointerRef.current;
+    if (!cursor) return;
+    cursor.style.display = "block";
+    cursor.style.left = `${event.clientX - 6}px`;
+    cursor.style.top = `${event.clientY - 6}px`;
+  };
+
+  const rotate = (delta) => {
+    setManualRotation((r) => r + delta);
+  };
+
+  const resolvedBackdrop = resolveBackdrop(backdrop);
+  const lightBackdrop = isLightColor(resolvedBackdrop);
+  const rot = ((manualRotation % 360) + 360) % 360;
+  const isRotated = rot % 180 !== 0;
+  const cw = canvasSize.width || 1;
+  const ch = canvasSize.height || 1;
+  const compact = stageSize.width <= 700;
+  const padX = compact ? 16 : 48;
+  const padTop = compact ? 76 : 92;
+  const padBottom = compact ? 24 : 44;
+  const availW = Math.max(120, stageSize.width - padX * 2);
+  const availH = Math.max(120, stageSize.height - padTop - padBottom);
+  const naturalW = isRotated ? ch : cw;
+  const naturalH = isRotated ? cw : ch;
+  const scale = Math.min(availW / naturalW, availH / naturalH);
+  const boxW = cw * scale;
+  const boxH = ch * scale;
+
+  const toolbarTone = lightBackdrop ? styles.toolbarLight : styles.toolbarDark;
 
   return (
-    <Container className="mt-4">
-      {status === STATUS.ERROR && (
-        <Alert variant="info">
-          {errorMsg}
-          {disconnectedRef.current && (
-            <Button variant="outline-primary" size="sm" className="ms-3" onClick={reconnect}>
-              Reconnect
-            </Button>
+    <>
+      {status !== STATUS.STREAMING && (
+        <section className={styles.page}>
+          <header className={styles.header}>
+            <h1 className="rm-page-title">Screen Share</h1>
+            <p className={styles.lede}>
+              Present a notebook, PDF, or ebook from your paper tablet on this computer.
+            </p>
+          </header>
+
+          {status === STATUS.WAITING && (
+            <div className={styles.card}>
+              <ol className={styles.steps}>
+                <li className={styles.step}>
+                  On your paper tablet, open the notebook, PDF, or ebook you want to present.
+                </li>
+                <li className={styles.step}>
+                  Tap the three-dot menu, then select Share.
+                </li>
+                <li className={styles.step}>
+                  Select Present with Screen Share.
+                </li>
+              </ol>
+              <div className={styles.waiting} role="status" aria-live="polite">
+                <Spinner animation="border" size="sm" aria-hidden="true" />
+                <span>Waiting for your paper tablet...</span>
+              </div>
+            </div>
           )}
-        </Alert>
-      )}
 
-      {status === STATUS.WAITING && (
-        <Alert variant="info">
-          <Spinner animation="border" size="sm" className="me-2" />
-          Waiting for reMarkable to start screen sharing...
-        </Alert>
-      )}
+          {status === STATUS.CONNECTING && (
+            <div className={styles.stateCard} role="status" aria-live="polite">
+              <h2 className={styles.stateTitle}>Connecting</h2>
+              <p className={styles.stateText}>
+                Connecting to your paper tablet. Your document will appear as soon as the connection is ready.
+              </p>
+              <div className={styles.waiting}>
+                <Spinner animation="border" size="sm" aria-hidden="true" />
+                <span>Connecting to your paper tablet...</span>
+              </div>
+            </div>
+          )}
 
-      {status === STATUS.CONNECTING && (
-        <Alert variant="info">
-          <Spinner animation="border" size="sm" className="me-2" />
-          Connecting to reMarkable...
-        </Alert>
+          {status === STATUS.ERROR && (
+            <div className={styles.stateCard} role="alert">
+              <h2 className={styles.stateTitle}>Screen Share couldn&apos;t connect</h2>
+              <p className={styles.stateText}>{errorMsg}</p>
+              <div className={styles.stateActions}>
+                <button type="button" className={`${styles.button} ${styles.primaryButton}`} onClick={retry}>
+                  Try again
+                </button>
+                <Link className={styles.button} to="/">
+                  Back to My files
+                </Link>
+              </div>
+            </div>
+          )}
+
+          {status === STATUS.ENDED && (
+            <div className={styles.stateCard} role="status" aria-live="polite">
+              <h2 className={styles.stateTitle}>Screen Share ended</h2>
+              <p className={styles.stateText}>{endedMsg}</p>
+              <div className={styles.stateActions}>
+                <button type="button" className={`${styles.button} ${styles.primaryButton}`} onClick={shareAgain}>
+                  Share again
+                </button>
+                <Link className={styles.button} to="/">
+                  Back to My files
+                </Link>
+              </div>
+            </div>
+          )}
+        </section>
       )}
 
       <div
-        style={poppedOut ? {
-          position: "fixed",
-          inset: 0,
-          zIndex: 9999,
-          background: resolveBackdrop(backdrop),
-          display: status === STATUS.STREAMING ? "flex" : "none",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          paddingTop: controlsPosition === "top" ? 40 : 0,
-          paddingRight: controlsPosition === "right" ? 50 : 0,
-        } : {
-          display: status === STATUS.STREAMING ? "flex" : "none",
-          flexDirection: "column",
-          alignItems: "center",
+        ref={stageRef}
+        data-screenshare-stage=""
+        className={styles.stage}
+        style={{
+          background: resolvedBackdrop,
+          display: status === STATUS.STREAMING ? "block" : "none",
         }}
+        onPointerMove={handlePointerMove}
       >
-        {(() => {
-          const isRotated = ((manualRotation % 360) + 360) % 360 % 180 !== 0;
-          const canvasStyle = {
-            background: "#000",
-            borderRadius: poppedOut ? 0 : "4px",
-            transform: `rotate(${manualRotation}deg)`,
-            transition: "transform 0.3s ease",
-          };
-          if (poppedOut) {
-            const pad = controlsPosition === "right" ? 56 : 0;
-            const topPad = controlsPosition === "top" ? 48 : 0;
-            if (isRotated) {
-              canvasStyle.maxWidth = `calc(100vh - ${topPad}px)`;
-              canvasStyle.maxHeight = `calc(100vw - ${pad}px)`;
-            } else {
-              canvasStyle.maxWidth = `calc(100vw - ${pad}px)`;
-              canvasStyle.maxHeight = `calc(100vh - ${topPad}px)`;
-            }
-            canvasStyle.width = "auto";
-          } else if (isRotated) {
-            canvasStyle.height = "70vh";
-            canvasStyle.width = "auto";
-          } else {
-            canvasStyle.width = "100%";
-            canvasStyle.maxWidth = "min(600px, 100%)";
-          }
-          return <canvas ref={videoRef} style={canvasStyle} />;
-        })()}
         <div
-          id="pen-cursor"
-          style={{
-            display: "none",
-            position: "fixed",
-            width: 8,
-            height: 8,
-            borderRadius: "50%",
-            backgroundColor: "red",
-            pointerEvents: "none",
-            zIndex: 10000,
-          }}
-        />
-        {(() => {
-          const light = poppedOut && isLightColor(resolveBackdrop(backdrop));
-          const btnVar = poppedOut ? (light ? "outline-dark" : "outline-light") : "outline-secondary";
-          if (poppedOut) {
-            return (
-              <div ref={controlsRef} style={{
-                position: "fixed",
-                top: 8,
-                right: 8,
-                zIndex: 10001,
-                display: "flex",
-                flexDirection: "column",
-                alignItems: controlsPosition === "right" ? "center" : "flex-end",
-                gap: 4,
-                maxHeight: "calc(100vh - 16px)",
-                overflowY: "auto",
-              }}>
-                <div style={{ display: "flex", flexDirection: controlsPosition === "right" ? "column" : "row", gap: 4 }}>
-                  {controlsPosition === "right" ? (
-                    <>
-                      <Button variant={btnVar} size="sm" onClick={() => setPoppedOut(false)} title="Exit fullscreen">
-                        <BsFullscreenExit />
-                      </Button>
-                      <Button variant={btnVar} size="sm" onClick={() => { setShowControls((s) => { if (!s) setPinnedPosition(controlsPosition); return !s; }); }} title="Options">
-                        <BsGearFill />
-                      </Button>
-                    </>
-                  ) : (
-                    <>
-                      <Button variant={btnVar} size="sm" onClick={() => { setShowControls((s) => { if (!s) setPinnedPosition(controlsPosition); return !s; }); }} title="Options">
-                        <BsGearFill />
-                      </Button>
-                      <Button variant={btnVar} size="sm" onClick={() => setPoppedOut(false)} title="Exit fullscreen">
-                        <BsFullscreenExit />
-                      </Button>
-                    </>
-                  )}
+          className={styles.canvasArea}
+          style={{ padding: `${padTop}px ${padX}px ${padBottom}px` }}
+        >
+          <div
+            className={styles.rotator}
+            data-screenshare-rotator=""
+            style={{
+              width: `${boxW}px`,
+              height: `${boxH}px`,
+              transform: `rotate(${rot}deg)`,
+            }}
+          >
+            <canvas ref={videoRef} className={styles.canvas} aria-label="Shared page" />
+          </div>
+        </div>
+
+        <div ref={pointerRef} id="pen-cursor" className={styles.penCursor} aria-hidden="true" />
+
+        <div className={`${styles.toolbar} ${toolbarTone}`}>
+          <button
+            type="button"
+            className={`${styles.toolButton} ${pointerEnabled ? styles.toolButtonActive : ""}`}
+            aria-label="Pointer"
+            aria-pressed={pointerEnabled}
+            title="Pointer"
+            onClick={() => setPointerEnabled((value) => !value)}
+          >
+            <BsPencilFill aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className={`${styles.toolbarRight} ${toolbarTone}`}>
+          <button
+            type="button"
+            className={styles.toolButton}
+            aria-label="Rotate left"
+            title="Rotate left"
+            onClick={() => rotate(-90)}
+          >
+            <BsArrowCounterclockwise aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className={styles.toolButton}
+            aria-label="Rotate right"
+            title="Rotate right"
+            onClick={() => rotate(90)}
+          >
+            <BsArrowClockwise aria-hidden="true" />
+          </button>
+
+          <div className={styles.paletteAnchor} ref={paletteRef}>
+            <button
+              type="button"
+              className={styles.toolButton}
+              aria-label="Background"
+              aria-expanded={paletteOpen}
+              aria-haspopup="true"
+              title="Background"
+              onClick={() => setPaletteOpen((value) => !value)}
+            >
+              <BsPalette aria-hidden="true" />
+            </button>
+            {paletteOpen && (
+              <div className={styles.palette} role="dialog" aria-label="Background">
+                <p className={styles.paletteTitle}>Background</p>
+                <div className={styles.swatches}>
+                  {Object.entries(BACKDROP_PRESETS).map(([name, color]) => (
+                    <button
+                      key={name}
+                      type="button"
+                      className={`${styles.swatch} ${backdrop === name ? styles.swatchSelected : ""}`}
+                      style={{ background: color }}
+                      title={BACKDROP_LABELS[name] || name}
+                      aria-label={BACKDROP_LABELS[name] || name}
+                      aria-pressed={backdrop === name}
+                      onClick={() => {
+                        setBackdrop(name);
+                        setBackdropPref(name);
+                      }}
+                    />
+                  ))}
+                  <label
+                    className={`${styles.customSwatch} ${
+                      !BACKDROP_PRESETS[backdrop] ? styles.swatchSelected : ""
+                    }`}
+                    title="Custom color"
+                  >
+                    <input
+                      type="color"
+                      aria-label="Custom background color"
+                      value={customColor}
+                      onClick={() => {
+                        setBackdrop(customColor);
+                        setBackdropPref(customColor);
+                      }}
+                      onInput={(event) => {
+                        setCustomColor(event.target.value);
+                        setCustomColorPref(event.target.value);
+                        setBackdrop(event.target.value);
+                        setBackdropPref(event.target.value);
+                      }}
+                    />
+                  </label>
                 </div>
-                {showControls && (
-                  <div style={{
-                    position: "fixed",
-                    top: (pinnedPosition || controlsPosition) === "right" ? 90 : 8,
-                    right: (pinnedPosition || controlsPosition) === "right" ? 8 : 90,
-                    zIndex: 10002,
-                    display: "flex", flexDirection: "column", gap: 4,
-                    background: light ? "rgba(255,255,255,0.95)" : "rgba(0,0,0,0.9)",
-                    borderRadius: 6, padding: 8,
-                    alignItems: "stretch", minWidth: 160,
-                  }}>
-                    <div style={{ display: "flex", gap: 4 }}>
-                      <Button variant={btnVar} size="sm" onClick={() => setManualRotation((r) => r - 90)} title="Rotate counter-clockwise" style={{ flex: 1, whiteSpace: "nowrap" }}>
-                        <BsArrowCounterclockwise /> Rotate L
-                      </Button>
-                      <Button variant={btnVar} size="sm" onClick={() => setManualRotation((r) => r + 90)} title="Rotate clockwise" style={{ flex: 1, whiteSpace: "nowrap" }}>
-                        <BsArrowClockwise /> Rotate R
-                      </Button>
-                    </div>
-                    <Button variant={btnVar} size="sm" onClick={disconnect} title="End screenshare session">
-                      Disconnect
-                    </Button>
-                    <div style={{ display: "flex", gap: 4, alignItems: "center", justifyContent: "center", marginTop: 2 }}>
-                      {Object.entries(BACKDROP_PRESETS).map(([name, color]) => (
-                        <button
-                          key={name}
-                          title={name}
-                          onClick={() => { setBackdrop(name); setBackdropPref(name); }}
-                          style={{
-                            width: 22, height: 22, borderRadius: 3,
-                            border: backdrop === name ? "2px solid #0d6efd" : "1px solid #666",
-                            background: color, cursor: "pointer", padding: 0,
-                          }}
-                        />
-                      ))}
-                      <label title="Custom color" style={{ position: "relative", width: 22, height: 22, cursor: "pointer" }}>
-                        <span style={{
-                          display: "block", width: 22, height: 22, borderRadius: 3,
-                          border: !BACKDROP_PRESETS[backdrop] ? "2px solid #0d6efd" : "1px solid #666",
-                          background: "conic-gradient(red, yellow, lime, aqua, blue, magenta, red)",
-                        }} />
-                        <input
-                          type="color"
-                          value={customColor}
-                          onClick={() => { setBackdrop(customColor); setBackdropPref(customColor); }}
-                          onInput={(e) => {
-                            setCustomColor(e.target.value);
-                            setCustomColorPref(e.target.value);
-                            setBackdrop(e.target.value);
-                            setBackdropPref(e.target.value);
-                          }}
-                          style={{ position: "absolute", inset: 0, opacity: 0, cursor: "pointer", width: "100%", height: "100%" }}
-                        />
-                      </label>
-                    </div>
-                  </div>
-                )}
               </div>
-            );
-          }
-          return (
-            <div style={{ marginTop: 8, display: "flex", alignItems: "center", gap: 6 }}>
-              <Button variant={btnVar} size="sm" onClick={() => setManualRotation((r) => r - 90)} title="Rotate left">
-                <BsArrowCounterclockwise />
-              </Button>
-              <Button variant={btnVar} size="sm" onClick={() => setManualRotation((r) => r + 90)} title="Rotate right">
-                <BsArrowClockwise />
-              </Button>
-              <Button variant={btnVar} size="sm" onClick={() => setPoppedOut(true)}>
-                Fullscreen
-              </Button>
-              <Button variant={btnVar} size="sm" onClick={disconnect}>
-                Disconnect
-              </Button>
-            </div>
-          );
-        })()}
+            )}
+          </div>
+
+          <button
+            type="button"
+            className={styles.toolButton}
+            aria-label={isFullscreen ? "Exit full screen" : "Full screen"}
+            title={isFullscreen ? "Exit full screen" : "Full screen"}
+            onClick={toggleFullscreen}
+          >
+            {isFullscreen ? (
+              <BsFullscreenExit aria-hidden="true" />
+            ) : (
+              <BsFullscreen aria-hidden="true" />
+            )}
+            <span className={styles.buttonLabel}>{isFullscreen ? "Exit full screen" : "Full screen"}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`${styles.toolButton} ${styles.stopButton}`}
+            aria-label="Stop sharing"
+            title="Stop sharing"
+            onClick={stopSharing}
+          >
+            <BsStopFill aria-hidden="true" />
+            <span className={styles.buttonLabel}>Stop sharing</span>
+          </button>
+        </div>
       </div>
-    </Container>
+    </>
   );
 }

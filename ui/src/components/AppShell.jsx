@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useHistory, useLocation } from "react-router-dom";
 import { toast } from "react-toastify";
 
+import ScreenShareInvite from "./ScreenShareInvite";
+
 import apiService from "../services/api.service";
 import { logout } from "../common/actions";
 import { useAuthState } from "../common/useAuthContext";
@@ -444,6 +446,7 @@ export default function AppShell({ children }) {
           {children}
         </main>
       </div>
+      <ScreenShareInvite />
     </div>
   );
 }
