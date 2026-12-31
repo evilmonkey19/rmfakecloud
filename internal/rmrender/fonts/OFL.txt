@@ -1,9 +1,10 @@
 # Bundled fonts
 
-Both families are self-hosted once and distributed under the SIL Open Font License 1.1.
+All families are self-hosted once and distributed under the SIL Open Font License 1.1.
 
 - **Inter** (`inter.ttf`, `inter-italic.ttf`): Copyright 2016 The Inter Project Authors.
 - **Playfair Display** (`playfair-display.ttf`): Copyright 2017 The Playfair Display Project Authors.
+- **Caladea** (`caladea-*.ttf`): Copyright 2012 The Caladea Project Authors (see OFL-Caladea.txt).
 
 Copyright 2017 The Playfair Display Project Authors (https://github.com/clauseggers/Playfair-Display), with Reserved Font Name "Playfair Display"
 

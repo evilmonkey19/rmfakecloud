@@ -97,6 +97,8 @@ func (app *ReactAppWrapper) RegisterRoutes(router *gin.Engine) {
 	auth.GET("documents/:docid/pages", app.listDocumentPages)
 	auth.GET("documents/:docid/search", app.searchDocument)
 	auth.GET("documents/:docid/pages/:pageid", app.getPageSVG)
+	auth.GET("documents/:docid/pages/:pageid/text", app.getPageText)
+	auth.PUT("documents/:docid/pages/:pageid/text", app.savePageText)
 	auth.GET("documents/:docid/payload", app.getDocumentPayload)
 	auth.GET("documents/:docid/thumbnail", app.getDocumentThumbnail)
 	auth.PUT("documents/:docid/opened", app.updateDocumentOpened)
@@ -143,7 +145,9 @@ func (app *ReactAppWrapper) RegisterRoutes(router *gin.Engine) {
 
 func (app *ReactAppWrapper) serveFont(c *gin.Context) {
 	name := strings.TrimPrefix(c.Param("filepath"), "/")
-	if name != "inter.ttf" && name != "inter-italic.ttf" && name != "playfair-display.ttf" {
+	switch name {
+	case "inter.ttf", "inter-italic.ttf", "playfair-display.ttf", "caladea-regular.ttf", "caladea-italic.ttf", "caladea-bold.ttf", "caladea-bolditalic.ttf":
+	default:
 		c.Status(http.StatusNotFound)
 		return
 	}

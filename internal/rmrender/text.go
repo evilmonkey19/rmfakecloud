@@ -18,9 +18,9 @@ const (
 	bodyFontSize    = 26.06
 	bodyLineHeight  = 36.5
 	bodyBaseline    = 28.5
-	headingFontSize = 48.6
+	headingFontSize = 57.4
 	headingLineH    = 58.2
-	headingBaseline = 49.3
+	headingBaseline = 50.75
 	paragraphGap    = 20.0
 	// A blank paragraph already contributes a full line box; the extra gap
 	// keeps the break after a header block on the same rhythm as the
@@ -28,11 +28,13 @@ const (
 	blankParagraphGap = 20.0
 	// The official desktop app's sans sits between Inter's regular and medium
 	// weights. A small variable-weight nudge matches its glyph advances and
-	// contrast; italic needs slightly less to match the browser's slant.
+	// contrast; italic needs slightly less to match the browser's slant. Its
+	// serif headings are a sturdy low-contrast serif (Caladea, metric-compatible
+	// with Cambria) set with a touch of negative tracking.
 	bodyWeight    = 446
 	italicWeight  = 440
-	headingStroke = 0.8
-	headingTrack  = 0.9
+	headingStroke = 0.0
+	headingTrack  = -0.7
 
 	// The bundled Inter is a variable font; the browser applies kerning and
 	// optical sizing, so its line breaks are a few percent tighter than raw
@@ -53,7 +55,7 @@ const (
 
 const (
 	sansFamily  = "'RM Sans', 'Inter', Arial, Helvetica, sans-serif"
-	serifFamily = "'RM Serif', 'Playfair Display', Georgia, 'Times New Roman', serif"
+	serifFamily = "'RM Serif', 'Caladea', Cambria, Georgia, 'Times New Roman', serif"
 )
 
 type styledChar struct {
@@ -413,7 +415,9 @@ func layoutTextV6(out *strings.Builder, t *rm6.TextData, b *svgBuilder) float64 
 			style := fmt.Sprintf(` font-weight="%d"`, bodyWeight)
 			if line.Serif {
 				attrs += fmt.Sprintf(` letter-spacing="%s"`, fnum(headingTrack))
-				style = fmt.Sprintf(` stroke="#000000" stroke-width="%s" stroke-linejoin="round"`, fnum(headingStroke))
+				if headingStroke > 0 {
+					style = fmt.Sprintf(` stroke="#000000" stroke-width="%s" stroke-linejoin="round"`, fnum(headingStroke))
+				}
 			}
 			fmt.Fprintf(out, `<text x="%s" y="%s" font-family="%s" font-size="%s" fill="#000000"%s%s xml:space="preserve">%s</text>`,
 				fnum(textX), fnum(line.Baseline), family, fnum(line.FontSize), style, attrs, textLine.String())

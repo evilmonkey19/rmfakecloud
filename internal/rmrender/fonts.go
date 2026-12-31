@@ -9,7 +9,7 @@ import (
 	"golang.org/x/image/math/fixed"
 )
 
-//go:embed fonts/inter.ttf fonts/inter-italic.ttf fonts/playfair-display.ttf
+//go:embed fonts/inter.ttf fonts/inter-italic.ttf fonts/playfair-display.ttf fonts/caladea-regular.ttf fonts/caladea-italic.ttf fonts/caladea-bold.ttf fonts/caladea-bolditalic.ttf
 var fontFS embed.FS
 
 // FontFile returns the bytes of a bundled font served to the browser too, so
@@ -34,7 +34,7 @@ func loadFonts() *fontSet {
 		if b, err := fontFS.ReadFile("fonts/inter.ttf"); err == nil {
 			fs.sans, _ = sfnt.Parse(b)
 		}
-		if b, err := fontFS.ReadFile("fonts/playfair-display.ttf"); err == nil {
+		if b, err := fontFS.ReadFile("fonts/caladea-regular.ttf"); err == nil {
 			fs.serif, _ = sfnt.Parse(b)
 		}
 		fontsData = fs

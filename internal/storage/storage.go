@@ -14,6 +14,8 @@ import (
 var (
 	ErrUnsupportedType = errors.New("unsupported file type")
 	ErrFileTooLarge    = errors.New("file is too large")
+	ErrPageConflict    = errors.New("page changed on the server")
+	ErrPageNotV6       = errors.New("only v6 pages support typed text")
 )
 
 // UploadOptions controls conflict handling and an optional size limit for

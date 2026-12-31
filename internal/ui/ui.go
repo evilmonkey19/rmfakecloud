@@ -12,6 +12,7 @@ import (
 	"github.com/ddvk/rmfakecloud/internal/common"
 	"github.com/ddvk/rmfakecloud/internal/config"
 	"github.com/ddvk/rmfakecloud/internal/messages"
+	"github.com/ddvk/rmfakecloud/internal/rm6"
 	"github.com/ddvk/rmfakecloud/internal/screenshare"
 	"github.com/ddvk/rmfakecloud/internal/search"
 	"github.com/ddvk/rmfakecloud/internal/storage"
@@ -86,6 +87,7 @@ type blobHandler interface {
 	DeleteBlobTag(uid, name string) error
 	Export(uid, docid string) (io.ReadCloser, error)
 	ExportRmDoc(uid, docid string) (io.ReadCloser, error)
+	SaveBlobPageText(uid, docID, pageID, expectedHash string, paragraphs []rm6.EditParagraph) (string, error)
 }
 
 type notificationHub interface {
