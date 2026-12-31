@@ -11,9 +11,10 @@ export async function loginUser(dispatch, loginPayload) {
       payload: { user: user },
     });
 
-    return;
+    return user;
   } catch (error) {
     dispatch({ type: "LOGIN_ERROR", error: "Can't login: " + error.message});
+    return null;
   }
 }
 

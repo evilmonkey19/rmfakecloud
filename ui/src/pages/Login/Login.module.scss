@@ -1,29 +1,39 @@
 @import "../../theme.scss";
 
 .container {
-  min-height: 85vh;
+  min-height: 100vh;
   width: 100%;
   display: flex;
   justify-content: center;
   align-items: center;
+  padding: 24px;
+  box-sizing: border-box;
+  background: var(--rm-bg);
 }
 
 .formContainer {
-  width: 300px;
+  width: min(360px, 100%);
+  padding: 32px;
+  background: var(--rm-surface);
+  border: 1px solid var(--rm-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--rm-shadow-card);
+}
+
+.title {
+  margin: 0 0 20px;
+  font-family: var(--font-serif);
+  font-size: 32px;
+  font-weight: 400;
+  line-height: 1.2;
+  color: var(--rm-text);
 }
 
 .error {
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   color: $reject;
 }
 
-.loginForm {
-  display: flex;
-  flex-direction: column;
-}
-
-.loginFormItem {
-  display: flex;
-  flex-direction: column;
-  margin-bottom: 10px;
+.submit {
+  width: 100%;
 }
