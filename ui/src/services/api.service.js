@@ -172,6 +172,15 @@ class ApiServices {
       headers: this.header(),
     }).then((r) => handleError(r));
   }
+  listUsers() {
+    return fetch(`${constants.ROOT_URL}/users`, {
+      method: "GET",
+      headers: this.header(),
+    }).then((r) => {
+      handleError(r);
+      return r.json();
+    });
+  }
 
   listintegration() {
     return fetch(`${constants.ROOT_URL}/integrations`, {
@@ -202,6 +211,36 @@ class ApiServices {
       headers: this.header(),
     }).then((r) => handleError(r));
   }
+  testIntegration(integration) {
+    return fetch(`${constants.ROOT_URL}/integrations/test`, {
+      method: "POST",
+      headers: this.header(),
+      body: JSON.stringify(integration),
+    }).then(async (r) => {
+      if (r.ok) return r.json();
+      let message = r.statusText || `HTTP ${r.status}`;
+      try {
+        const data = await r.json();
+        if (data && data.error) message = data.error;
+      } catch (e) {
+        // keep status message
+      }
+      throw new Error(message);
+    });
+  }
+  exploreIntegration(integrationId, path = "") {
+    const suffix = path ? `/${encodeURIComponent(path)}` : "/";
+    return fetch(`${constants.ROOT_URL}/integrations/${integrationId}/explore${suffix}`, {
+      method: "GET",
+      headers: this.header(),
+    }).then((r) => {
+      handleError(r);
+      return r.json();
+    });
+  }
+  integrationDownloadUrl(integrationId, path) {
+    return `${constants.ROOT_URL}/integrations/${integrationId}/download/${encodeURIComponent(path)}`;
+  }
 }
 
 function removeUser(){
@@ -215,13 +254,14 @@ function handleError(r) {
       window.location.reload(true);
       return
     }
-    if (r.headers.get("Content-Type").startsWith("application/json")) {
-      return r.json().then(d => {throw new Error(d.error)});
+    const contentType = r.headers.get("Content-Type") || "";
+    if (contentType.startsWith("application/json")) {
+      return r.json().then(d => {throw new Error((d && d.error) || r.statusText || `HTTP ${r.status}`)});
     }
     if (r.status === 400) {
-      return r.text().then(text => {throw new Error(text)})
+      return r.text().then(text => {throw new Error(text || r.statusText)})
     }
-    return Promise.reject(r.status)
+    return Promise.reject(new Error(r.statusText || `HTTP ${r.status}`))
   }
 }
 

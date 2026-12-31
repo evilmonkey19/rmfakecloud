@@ -90,6 +90,7 @@ func (app *ReactAppWrapper) RegisterRoutes(router *gin.Engine) {
 	// integrations
 	auth.GET("integrations", app.listIntegrations)
 	auth.POST("integrations", app.createIntegration)
+	auth.POST("integrations/test", app.testIntegration)
 	auth.GET("integrations/:intid", app.getIntegration)
 	auth.PUT("integrations/:intid", app.updateIntegration)
 	auth.DELETE("integrations/:intid", app.deleteIntegration)

@@ -1,136 +1,164 @@
 import { useState } from "react";
-import Form from "react-bootstrap/Form";
-import Button from "react-bootstrap/Button";
-
+import { toast } from "react-toastify";
+import styles from "../Settings.module.scss";
 import apiservice from "../../services/api.service";
 import { useAuthState } from "../../common/useAuthContext";
 import PasswordField from "./PasswordField";
 import { logout } from "../../common/actions";
 
-export default function OwnUserProfile() {
-  const { state:{ user }, dispatch } = useAuthState();
-  const userId = user.UserID
+export default function ResetPassword() {
+  const { state: { user }, dispatch } = useAuthState();
+  const userId = user.UserID || user.Email;
 
-  const [formErrors, setFormErrors] = useState({});
-  const [resetPasswordForm, setResetPasswordForm] = useState({
-    userid: userId,
+  const [form, setForm] = useState({
     currentPassword: "",
     newPassword: "",
     confirmNewPassword: "",
   });
+  const [errors, setErrors] = useState({});
+  const [serverError, setServerError] = useState("");
+  const [busy, setBusy] = useState(false);
 
   function handleChange({ target }) {
-    console.log(resetPasswordForm)
-    setResetPasswordForm({ ...resetPasswordForm, [target.name]: target.value });
+    setForm((prev) => ({ ...prev, [target.name]: target.value }));
+    setErrors((prev) => {
+      if (!prev[target.name] && !prev.form) return prev;
+      const next = { ...prev };
+      delete next[target.name];
+      delete next.form;
+      return next;
+    });
+    setServerError("");
   }
 
-  function formIsValid() {
-    const _errors = {};
-
-    // if (!resetPasswordForm.email) _errors.email = "email is required";
-    if (!resetPasswordForm.currentPassword)
-      _errors.currentPassword = "currentPassword id is required";
-    if (!resetPasswordForm.newPassword)
-      _errors.newPassword = "newPassword is required";
-    if (!resetPasswordForm.confirmNewPassword)
-      _errors.confirmNewPassword = "confirm new password is required";
-    if (resetPasswordForm.confirmNewPassword !== resetPasswordForm.newPassword)
-      _errors.confirmNewPassword =
-        "confirm new password must match new password";
-
-    setFormErrors(_errors);
-
-    return Object.keys(_errors).length === 0;
+  function validate() {
+    const next = {};
+    if (!form.currentPassword) next.currentPassword = "Current password is required.";
+    if (!form.newPassword) next.newPassword = "New password is required.";
+    if (!form.confirmNewPassword) next.confirmNewPassword = "Confirm your new password.";
+    else if (form.confirmNewPassword !== form.newPassword)
+      next.confirmNewPassword = "Passwords do not match.";
+    return next;
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
+    const nextErrors = validate();
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length) return;
 
-    if (!formIsValid()) return;
-
-    apiservice.resetPassword(resetPasswordForm)
-      .then(r => {
-        if (r.ok) {
-          logout(dispatch)
-
-          return
-        }
-        if (r.status === 400) {
-          return r.json()
-        }
-        throw new Error("unknown error: " + r.status)
-      })
-      .then(j => {
-        if (j && j.error){
-          setFormErrors(j)
-          return
-        } else {
-          setFormErrors({error:"invalid data"})
-        }
-      })
-      .catch(e => {
-        console.log(e)
-        setFormErrors({
-          error:e.toString()
-        })
-      })
+    setBusy(true);
+    setServerError("");
+    try {
+      const response = await apiservice.resetPassword({
+        userid: userId,
+        currentPassword: form.currentPassword,
+        newPassword: form.newPassword,
+        confirmNewPassword: form.confirmNewPassword,
+      });
+      if (response.ok) {
+        toast.success("Password changed");
+        await logout(dispatch);
+        return;
+      }
+      let message = `Could not change password (HTTP ${response.status})`;
+      try {
+        const data = await response.json();
+        if (data?.error) message = data.error;
+      } catch (e) {
+        // keep status message
+      }
+      setServerError(message);
+    } catch (error) {
+      setServerError(error.message || String(error));
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
-    <>
-      <h3>Reset password</h3>
-      <Form onSubmit={handleSubmit} autoComplete="off">
-        <Form.Group controlId="formPassword">
-          <Form.Label>Old Password</Form.Label>
-          <Form.Control
-            className="mb-3"
-            name="currentPassword"
-            type="password"
-            placeholder="current password"
-            value={resetPasswordForm.currentPassword}
-            onChange={handleChange}
-            autoComplete="off"
-          />
-          {formErrors.currentPassword && (
-            <div className="alert alert-danger">{formErrors.currentPassword}</div>
-          )}
-        </Form.Group>
-        <Form.Group controlId="formNewPassword">
-          <Form.Label>New Password</Form.Label>
-          <PasswordField
-            name="newPassword"
-            placeholder="new password"
-            value={resetPasswordForm.newPassword}
-            onChange={handleChange}
-          />
-          {formErrors.newPassword && (
-            <div className="alert alert-danger">{formErrors.newPassword}</div>
-          )}
-        </Form.Group>
-        <Form.Group controlId="formConfirmNewPassword">
-          <Form.Label>Confirm Password</Form.Label>
-          <PasswordField
-            name="confirmNewPassword"
-            placeholder="confirm new password"
-            value={resetPasswordForm.confirmNewPassword}
-            onChange={handleChange}
-          />
-          {formErrors.confirmNewPassword && (
-            <div className="alert alert-danger">
-              {formErrors.confirmNewPassword}
+    <section className={styles.section} aria-labelledby="reset-password-heading">
+      <h2 id="reset-password-heading" className={styles.sectionTitle}>
+        Reset password
+      </h2>
+      <div className={`${styles.card} ${styles.sectionCard}`}>
+        <form className={styles.form} onSubmit={handleSubmit} autoComplete="off">
+          {serverError ? (
+            <div className={styles.errorAlert} role="alert">
+              {serverError}
             </div>
-          )}
-        </Form.Group>
-        {formErrors.error && (
-          <div className="alert alert-danger">
-            {formErrors.error}
-          </div>
-        )}
+          ) : null}
 
-        <Button variant="primary" type="submit">
-          Save
-        </Button>
-      </Form>
-    </>
+          <div className={styles.field}>
+            <label className={styles.label} htmlFor="current-password">
+              Current password
+            </label>
+            <input
+              id="current-password"
+              className={styles.input}
+              name="currentPassword"
+              type="password"
+              autoComplete="current-password"
+              placeholder="Current password"
+              value={form.currentPassword}
+              onChange={handleChange}
+              aria-invalid={Boolean(errors.currentPassword)}
+              aria-describedby={errors.currentPassword ? "current-password-error" : undefined}
+            />
+            {errors.currentPassword ? (
+              <span id="current-password-error" className={styles.fieldError} role="alert">
+                {errors.currentPassword}
+              </span>
+            ) : null}
+          </div>
+
+          <div className={styles.field}>
+            <label className={styles.label} htmlFor="new-password">
+              New password
+            </label>
+            <PasswordField
+              id="new-password"
+              name="newPassword"
+              placeholder="New password"
+              value={form.newPassword}
+              onChange={handleChange}
+              ariaInvalid={Boolean(errors.newPassword)}
+              ariaDescribedBy={errors.newPassword ? "new-password-error" : undefined}
+            />
+            {errors.newPassword ? (
+              <span id="new-password-error" className={styles.fieldError} role="alert">
+                {errors.newPassword}
+              </span>
+            ) : null}
+          </div>
+
+          <div className={styles.field}>
+            <label className={styles.label} htmlFor="confirm-password">
+              Confirm new password
+            </label>
+            <PasswordField
+              id="confirm-password"
+              name="confirmNewPassword"
+              placeholder="Confirm new password"
+              value={form.confirmNewPassword}
+              onChange={handleChange}
+              ariaInvalid={Boolean(errors.confirmNewPassword)}
+              ariaDescribedBy={errors.confirmNewPassword ? "confirm-password-error" : undefined}
+            />
+            {errors.confirmNewPassword ? (
+              <span id="confirm-password-error" className={styles.fieldError} role="alert">
+                {errors.confirmNewPassword}
+              </span>
+            ) : null}
+          </div>
+
+          <div className={styles.formActions}>
+            <button type="submit" className={styles.primaryButton} disabled={busy}>
+              {busy ? "Saving…" : "Change password"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
   );
 }
