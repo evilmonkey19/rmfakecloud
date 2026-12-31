@@ -8,11 +8,12 @@ const PDF_THUMB_WIDTH = 480;
 const pdfDocs = new Map();
 const pdfThumbs = new Map();
 
-function thumbUrl(entry, page) {
+function thumbUrl(entry, page, pageId) {
   const version = entry.thumbnailVersion
     ? `&v=${encodeURIComponent(entry.thumbnailVersion)}`
     : "";
-  return `${API}/documents/${encodeURIComponent(entry.id)}/thumbnail?page=${page}${version}`;
+  const pageParam = pageId ? encodeURIComponent(pageId) : page;
+  return `${API}/documents/${encodeURIComponent(entry.id)}/thumbnail?page=${pageParam}${version}`;
 }
 
 function loadPdfDocument(url) {
@@ -55,7 +56,7 @@ function renderPdfPage(url, pageNumber) {
   return promise;
 }
 
-export default function Thumbnail({ entry, page }) {
+export default function Thumbnail({ entry, page, pageId = "" }) {
   const { type, lastOpenedPage = 0, pageCount = 0 } = entry;
   const isNotebook = type === "notebook";
   const requestedPage = page
@@ -76,7 +77,7 @@ export default function Thumbnail({ entry, page }) {
     setImgSrc("");
     if (isNotebook) return undefined;
     let cancelled = false;
-    fetch(thumbUrl(entry, requestedPage), { credentials: "same-origin" })
+    fetch(thumbUrl(entry, requestedPage, pageId), { credentials: "same-origin" })
       .then(async (response) => {
         if (!response.ok) throw new Error("thumbnail unavailable");
         return response.json();
@@ -91,7 +92,7 @@ export default function Thumbnail({ entry, page }) {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entry.id, type, requestedPage, isNotebook, entry.thumbnailVersion]);
+  }, [entry.id, type, requestedPage, isNotebook, entry.thumbnailVersion, pageId]);
 
   useEffect(() => {
     if (!info || !info.hasInk || !info.inkUrl) return undefined;
@@ -131,7 +132,7 @@ export default function Thumbnail({ entry, page }) {
     return (
       <div ref={wrapRef} className={styles.thumb}>
         <img
-          src={thumbUrl(entry, requestedPage)}
+          src={thumbUrl(entry, requestedPage, pageId)}
           alt=""
           draggable="false"
           loading="lazy"
@@ -141,11 +142,12 @@ export default function Thumbnail({ entry, page }) {
     );
   }
 
+  const isNote = info && info.kind === "note";
   return (
     <div ref={wrapRef} className={styles.thumb} aria-hidden="true">
       {imgSrc && <img src={imgSrc} alt="" draggable="false" />}
-      {!imgSrc && <div className={styles.thumbBlank} />}
-      {imgSrc && inkSvg && (
+      {(!imgSrc || isNote) && <div className={styles.thumbBlank} />}
+      {(imgSrc || isNote) && inkSvg && (
         <div
           className={styles.thumbInk}
           dangerouslySetInnerHTML={{ __html: inkSvg }}

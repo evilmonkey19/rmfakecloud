@@ -28,6 +28,7 @@ import {
   ChevronUpIcon,
 } from "../../components/icons";
 import ExportDialog from "../../components/ExportDialog";
+import PageOverview from "./PageOverview";
 import TextEditor from "./TextEditor";
 import styles from "./Viewer.module.scss";
 
@@ -547,6 +548,7 @@ export default function ViewerPage() {
   const [exportOpen, setExportOpen] = useState(false);
   const [textReady, setTextReady] = useState(false);
   const [textFocusSignal, setTextFocusSignal] = useState(0);
+  const [overviewOpen, setOverviewOpen] = useState(false);
 
   const scrollerRef = useRef(null);
   const sheetRef = useRef(null);
@@ -570,10 +572,13 @@ export default function ViewerPage() {
   const spacePanRef = useRef(false);
   const panRef = useRef(null);
   const pinchRef = useRef(null);
+  const pagesRef = useRef(doc.pages);
+  const overviewButtonRef = useRef(null);
 
   zoomRef.current = zoom;
   pageRef.current = pageNumber;
   totalRef.current = totalPages;
+  pagesRef.current = doc.pages;
 
   useEffect(() => {
     aliveRef.current = true;
@@ -607,6 +612,7 @@ export default function ViewerPage() {
     setSvgSearchMarks([]);
     lastSearchQueryRef.current = "";
     setFitMode("width");
+    setOverviewOpen(false);
     setPdfError("");
     setTextReady(false);
     setPageSvg({ url: "", svg: "" });
@@ -740,6 +746,7 @@ export default function ViewerPage() {
     }
   }
 
+  const notePage = viewerKind === "pdf" && pageMeta && pageMeta.pdfPage == null;
   const renderWidth = Math.max(120, baseWidth * zoom);
   const pageWidth = renderWidth;
 
@@ -762,7 +769,7 @@ export default function ViewerPage() {
   }, []);
 
   useEffect(() => {
-    if (viewerKind !== "notebook" || !pageMeta) return undefined;
+    if ((viewerKind !== "notebook" && !notePage) || !pageMeta) return undefined;
     let cancelled = false;
     const url = pageMeta.svgUrl;
     if (svgPromises.current.has(url)) {
@@ -792,7 +799,7 @@ export default function ViewerPage() {
     return () => {
       cancelled = true;
     };
-  }, [viewerKind, pageMeta, pageNumber, doc.pages, fetchSvg]);
+  }, [viewerKind, notePage, pageMeta, pageNumber, doc.pages, fetchSvg]);
 
   useEffect(() => {
     if (
@@ -1004,6 +1011,30 @@ export default function ViewerPage() {
     }
   }, [history, id, quickBusy]);
 
+  const reloadPages = useCallback(async () => {
+    const pagesData = await apiService.documentPages(id);
+    const nextPages = Array.isArray(pagesData.pages) ? pagesData.pages : [];
+    const prevPages = pagesRef.current || [];
+    const currentId = prevPages[pageRef.current - 1]?.id;
+    let nextNumber = pageRef.current;
+    if (nextPages.length > 0) {
+      const found = currentId
+        ? nextPages.findIndex((page) => page.id === currentId)
+        : -1;
+      nextNumber = found >= 0 ? found + 1 : clampPage(nextNumber, nextPages.length);
+    } else {
+      nextNumber = 1;
+    }
+    pagesRef.current = nextPages;
+    setDoc((prev) => ({
+      ...prev,
+      fileType: String(pagesData.fileType || prev.fileType || "").toLowerCase(),
+      pages: nextPages,
+    }));
+    setTotalPages(nextPages.length);
+    setPageNumber(nextNumber);
+  }, [id]);
+
   // Keep the URL page parameter in sync.
   useEffect(() => {
     if (doc.status !== "ready") return;
@@ -1186,6 +1217,14 @@ export default function ViewerPage() {
     };
 
     const onKeyDown = (event) => {
+      if (event.defaultPrevented) return;
+      if (event.key === "Escape" && overviewOpen) {
+        setOverviewOpen(false);
+        overviewButtonRef.current?.focus();
+        event.preventDefault();
+        return;
+      }
+      if (overviewOpen) return;
       if (event.key === " " && !isEditable(event.target)) {
         spacePanRef.current = true;
       }
@@ -1264,7 +1303,7 @@ export default function ViewerPage() {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [applyZoom, closeSearch, goToPage, jumpOpen, quickOpen, resetView, searchOpen, settingsOpen, tocOpen]);
+  }, [applyZoom, closeSearch, goToPage, jumpOpen, overviewOpen, quickOpen, resetView, searchOpen, settingsOpen, tocOpen]);
 
   // Wheel: Ctrl+wheel zooms, scrolling at the top/bottom edge changes page.
   useEffect(() => {
@@ -1533,9 +1572,13 @@ export default function ViewerPage() {
           </button>
           <button
             type="button"
-            className={styles.toolButton}
+            ref={overviewButtonRef}
+            className={`${styles.toolButton}${
+              overviewOpen ? ` ${styles.toolButtonActive}` : ""
+            }`}
             aria-label="Page overview"
-            disabled
+            aria-pressed={overviewOpen}
+            onClick={() => setOverviewOpen((value) => !value)}
           >
             <PageOverviewIcon size={24.5} />
           </button>
@@ -1645,6 +1688,27 @@ export default function ViewerPage() {
         </div>
       )}
 
+      {overviewOpen && doc.status === "ready" && (
+        <PageOverview
+          docId={id}
+          docType={doc.fileType}
+          thumbnailVersion={doc.entry?.thumbnailVersion || ""}
+          pages={doc.pages}
+          currentPage={pageNumber}
+          onClose={() => {
+            setOverviewOpen(false);
+            overviewButtonRef.current?.focus();
+          }}
+          onReload={reloadPages}
+          onOpenPage={(target) => {
+            setOverviewOpen(false);
+            goToPage(target);
+          }}
+        />
+      )}
+
+      {!overviewOpen && (
+      <>
       <div
         ref={scrollerRef}
         className={styles.scroller}
@@ -1678,7 +1742,7 @@ export default function ViewerPage() {
                 data-testid="page-sheet"
                 data-page={pageNumber}
               >
-                {viewerKind === "notebook" &&
+                {(viewerKind === "notebook" || notePage) &&
                   (pageMeta &&
                   pageSvg.svg &&
                   pageSvg.url === pageMeta.svgUrl ? (
@@ -1703,7 +1767,7 @@ export default function ViewerPage() {
                     <PagePlaceholder />
                   ))}
 
-                {viewerKind === "pdf" && doc.payloadInfo && (
+                {viewerKind === "pdf" && !notePage && doc.payloadInfo && (
                   <PdfBook
                     payloadUrl={doc.payloadInfo.payloadUrl}
                     pdfPage={pageMeta?.pdfPage || pageNumber}
@@ -1981,6 +2045,8 @@ export default function ViewerPage() {
             />
           </div>
         </aside>
+      )}
+      </>
       )}
 
       {exportOpen && doc.status === "ready" && (

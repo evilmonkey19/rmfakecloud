@@ -169,6 +169,85 @@ class ApiServices {
       return r.json();
     });
   }
+  addDocumentPages(id, data) {
+    return fetch(`${constants.ROOT_URL}/documents/${encodeURIComponent(id)}/pages`, {
+      method: "POST",
+      headers: this.header(),
+      body: JSON.stringify(data || {}),
+    }).then((r) => {
+      handleError(r);
+      return r.json();
+    });
+  }
+  moveDocumentPages(id, data) {
+    return fetch(`${constants.ROOT_URL}/documents/${encodeURIComponent(id)}/pages/move`, {
+      method: "POST",
+      headers: this.header(),
+      body: JSON.stringify(data || {}),
+    }).then((r) => {
+      handleError(r);
+      return null;
+    });
+  }
+  duplicateDocumentPages(id, pageIds) {
+    return fetch(`${constants.ROOT_URL}/documents/${encodeURIComponent(id)}/pages/duplicate`, {
+      method: "POST",
+      headers: this.header(),
+      body: JSON.stringify({ pageIds }),
+    }).then((r) => {
+      handleError(r);
+      return r.json();
+    });
+  }
+  deleteDocumentPages(id, pageIds) {
+    return fetch(`${constants.ROOT_URL}/documents/${encodeURIComponent(id)}/pages/delete`, {
+      method: "POST",
+      headers: this.header(),
+      body: JSON.stringify({ pageIds }),
+    }).then((r) => {
+      handleError(r);
+      return null;
+    });
+  }
+  tagDocumentPages(id, data) {
+    return fetch(`${constants.ROOT_URL}/documents/${encodeURIComponent(id)}/pages/tags`, {
+      method: "POST",
+      headers: this.header(),
+      body: JSON.stringify(data || {}),
+    }).then((r) => {
+      handleError(r);
+      return null;
+    });
+  }
+  transferDocumentPages(id, data) {
+    return fetch(`${constants.ROOT_URL}/documents/${encodeURIComponent(id)}/pages/transfer`, {
+      method: "POST",
+      headers: this.header(),
+      body: JSON.stringify(data || {}),
+    }).then((r) => {
+      handleError(r);
+      return r.json();
+    });
+  }
+  exportDocumentPages(id, pageIds, type = "rmdoc") {
+    const query = new URLSearchParams();
+    query.set("type", type);
+    if (pageIds && pageIds.length) query.set("pages", pageIds.join(","));
+    return fetch(
+      `${constants.ROOT_URL}/documents/${encodeURIComponent(id)}/export?${query.toString()}`,
+      { method: "GET", headers: this.header() }
+    ).then(async (r) => {
+      if (!r.ok) {
+        handleError(r);
+        return null;
+      }
+      const disposition = r.headers.get("Content-Disposition") || "";
+      const match = /filename="?([^";]+)"?/i.exec(disposition);
+      const filename = match ? match[1] : "pages.rmdoc";
+      return { blob: await r.blob(), filename };
+    });
+  }
+
   updateDocumentOpened(id, page, keepalive = false) {
     return fetch(`${constants.ROOT_URL}/documents/${encodeURIComponent(id)}/opened`, {
       method: "PUT",

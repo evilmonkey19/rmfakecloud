@@ -195,9 +195,16 @@ func (app *ReactAppWrapper) exportRange(c *gin.Context, total int) (docexport.Ra
 }
 
 func (app *ReactAppWrapper) getDocumentExport(c *gin.Context) {
-	format := strings.ToLower(strings.TrimSpace(c.DefaultQuery("format", "pdf")))
+	format := strings.ToLower(strings.TrimSpace(c.DefaultQuery("format", "")))
+	if format == "" {
+		format = strings.ToLower(strings.TrimSpace(c.DefaultQuery("type", "pdf")))
+	}
 	switch format {
 	case "rmdoc":
+		if rawPages := c.QueryArray("pages"); len(rawPages) > 0 {
+			app.exportDocumentPages(c)
+			return
+		}
 		doc, ctx, err := app.loadExportDocument(c, false)
 		if err != nil {
 			app.pageError(c, err)

@@ -85,6 +85,13 @@ type blobHandler interface {
 	SetBlobPageTags(uid, docID, pageID string, tags []string) error
 	RenameBlobTag(uid, oldName, newName string) error
 	DeleteBlobTag(uid, name string) error
+	AddBlobPages(uid, docID string, opts storage.AddPagesOptions) ([]string, error)
+	MoveBlobPages(uid, docID string, pageIDs []string, placement storage.PagePlacement) error
+	DuplicateBlobPages(uid, docID string, pageIDs []string) ([]string, error)
+	DeleteBlobPages(uid, docID string, pageIDs []string) error
+	UpdateBlobPageTags(uid, docID string, pageIDs, add, remove []string) error
+	TransferBlobPages(uid, sourceID, targetID string, pageIDs []string, opts storage.TransferPagesOptions) ([]string, error)
+	ExportBlobPagesRmDoc(uid, docID string, pageIDs []string) (io.ReadCloser, error)
 	Export(uid, docid string) (io.ReadCloser, error)
 	ExportRmDoc(uid, docid string) (io.ReadCloser, error)
 	SaveBlobPageText(uid, docID, pageID, expectedHash string, paragraphs []rm6.EditParagraph) (string, error)
