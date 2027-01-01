@@ -19,7 +19,10 @@ import (
 	log "github.com/sirupsen/logrus"
 )
 
-const immutableCache = "private, max-age=31536000, immutable"
+const (
+	immutableCache = "private, max-age=31536000, immutable"
+	noCache        = "private, no-cache"
+)
 
 // rendererVersion must change when rendering changes the page output.
 const rendererVersion = "2"
@@ -257,7 +260,7 @@ func (app *ReactAppWrapper) listDocumentPages(c *gin.Context) {
 	}
 	body := mustJSON(resp)
 	etag := sha256Hex(string(body))
-	c.Header("Cache-Control", "private, no-cache")
+	c.Header("Cache-Control", noCache)
 	if writeETagBody(c, etag, "application/json; charset=utf-8", body) {
 		return
 	}
@@ -359,7 +362,7 @@ func (app *ReactAppWrapper) getPageSVG(c *gin.Context) {
 		}
 		etag = version + "-blank-" + mode
 	}
-	cacheControl := "private, no-cache"
+	cacheControl := noCache
 	if c.Query("v") == version {
 		cacheControl = immutableCache
 	}
@@ -436,7 +439,7 @@ func (app *ReactAppWrapper) getDocumentThumbnail(c *gin.Context) {
 			svg = rmrender.RenderBlank(opts)
 			etag = version + "-blank-thumb"
 		}
-		cacheControl := "private, no-cache"
+		cacheControl := noCache
 		if c.Query("v") == version {
 			cacheControl = immutableCache
 		}
@@ -480,7 +483,7 @@ func (app *ReactAppWrapper) getDocumentThumbnail(c *gin.Context) {
 		HasInk:     ap.HasInk,
 	}
 	etag := sha256Hex(ctx.contentHash + "|" + payloadHash + "|" + rmHash + "|" + strconv.Itoa(pdfPage) + "|" + kind + "|" + pageVersion(rmEntry))
-	c.Header("Cache-Control", "private, no-cache")
+	c.Header("Cache-Control", noCache)
 	writeETagBody(c, etag, "application/json; charset=utf-8", mustJSON(resp))
 }
 

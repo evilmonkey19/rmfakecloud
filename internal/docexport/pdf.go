@@ -124,12 +124,9 @@ func addPath(cc *contentstream.ContentCreator, pts []rmrender.StrokePoint, pageH
 		if i+2 < len(pts) {
 			p3 = pts[i+2]
 		}
-		c1x := p1.X + (p2.X-p0.X)/6
-		c1y := p1.Y + (p2.Y-p0.Y)/6
-		c2x := p2.X - (p3.X-p1.X)/6
-		c2y := p2.Y - (p3.Y-p1.Y)/6
-		x1, y1 := mapPoint(c1x, c1y, pageH, scale)
-		x2, y2 := mapPoint(c2x, c2y, pageH, scale)
+		c1, c2 := rmrender.CurveControls(p0, p1, p2, p3)
+		x1, y1 := mapPoint(c1.X, c1.Y, pageH, scale)
+		x2, y2 := mapPoint(c2.X, c2.Y, pageH, scale)
 		x3, y3 := mapPoint(p2.X, p2.Y, pageH, scale)
 		cc.Add_c(x1, y1, x2, y2, x3, y3)
 	}
@@ -359,16 +356,18 @@ func (d *Document) renderPDF(ctx context.Context, rng Range, out io.Writer, prog
 			// Blank notebook/epub page at the device aspect ratio.
 			scale := notebookHeight / deviceHeight
 			pageW, pageH := notebookWidth, notebookHeight
-			if g.X != 0 || g.Y != 0 || g.Width != rmrender.PageWidth || g.Height != rmrender.PageHeight {
+			originX, originY := 0.0, 0.0
+			if d.FileType == "notebook" && (g.X != 0 || g.Y != 0 || g.Width != rmrender.PageWidth || g.Height != rmrender.PageHeight) {
 				pageW = float64(g.Width) * scale
 				pageH = float64(g.Height) * scale
+				originX, originY = float64(g.X), float64(g.Y)
 			}
 			b.creator.SetPageSize(creator.PageSize{pageW, pageH})
 			newPage := b.creator.NewPage()
 			mbox, _ := newPage.GetMediaBox()
 			pageW = mbox.Urx - mbox.Llx
 			pageH = mbox.Ury - mbox.Lly
-			if err := b.appendPageOps(newPage, g, pageW, pageH, scale, float64(g.X), float64(g.Y), ""); err != nil {
+			if err := b.appendPageOps(newPage, g, pageW, pageH, scale, originX, originY, ""); err != nil {
 				return err
 			}
 		}

@@ -53,27 +53,16 @@ type Graphics struct {
 
 type frame struct {
 	left, top, right, bottom float64
-	set                      bool
 }
 
 func finite(v float64) bool {
 	return !math.IsNaN(v) && !math.IsInf(v, 0)
 }
 
-func (f *frame) init() {
-	if f.set {
-		return
-	}
-	f.left, f.top = 0, 0
-	f.right, f.bottom = PageWidth, PageHeight
-	f.set = true
-}
-
 func (f *frame) growX(x float64) {
 	if !finite(x) {
 		return
 	}
-	f.init()
 	if x < -PageWidth {
 		x = -PageWidth
 	}
@@ -92,7 +81,6 @@ func (f *frame) growY(y float64) {
 	if !finite(y) {
 		return
 	}
-	f.init()
 	if y < -PageHeight {
 		y = -PageHeight
 	}
@@ -108,10 +96,8 @@ func (f *frame) growPoint(x, y, radius float64) {
 	if !finite(x) || !finite(y) {
 		return
 	}
-	f.growX(x)
-	f.growY(y)
 	if !finite(radius) || radius <= 0 {
-		return
+		radius = 0
 	}
 	f.growX(x - radius)
 	f.growX(x + radius)
@@ -131,12 +117,81 @@ func (f *frame) growRect(x, y, w, h float64) {
 
 func (f *frame) growStroke(points []StrokePoint, width float64) {
 	radius := width / 2
-	if !finite(radius) || radius <= 0 {
-		radius = 0
-	}
 	for _, p := range points {
 		f.growPoint(p.X, p.Y, radius)
 	}
+	if len(points) < 3 {
+		return
+	}
+	for i := 0; i+1 < len(points); i++ {
+		p0 := points[i]
+		if i > 0 {
+			p0 = points[i-1]
+		}
+		p3 := points[i+1]
+		if i+2 < len(points) {
+			p3 = points[i+2]
+		}
+		f.growCurve(p0, points[i], points[i+1], p3, radius)
+	}
+}
+
+// CurveControls returns the cubic Bezier control points for the Catmull-Rom segment from p1 to p2.
+func CurveControls(p0, p1, p2, p3 StrokePoint) (c1, c2 StrokePoint) {
+	c1 = StrokePoint{X: p1.X + (p2.X-p0.X)/6, Y: p1.Y + (p2.Y-p0.Y)/6}
+	c2 = StrokePoint{X: p2.X - (p3.X-p1.X)/6, Y: p2.Y - (p3.Y-p1.Y)/6}
+	return c1, c2
+}
+
+func (f *frame) growCurve(p0, p1, p2, p3 StrokePoint, radius float64) {
+	c1, c2 := CurveControls(p0, p1, p2, p3)
+	if !finite(c1.X) || !finite(c1.Y) || !finite(c2.X) || !finite(c2.Y) {
+		return
+	}
+	minX, maxX := cubicExtrema(p1.X, c1.X, c2.X, p2.X)
+	minY, maxY := cubicExtrema(p1.Y, c1.Y, c2.Y, p2.Y)
+	f.growPoint(minX, minY, radius)
+	f.growPoint(maxX, maxY, radius)
+}
+
+func cubicExtrema(p0, p1, p2, p3 float64) (float64, float64) {
+	minValue, maxValue := p0, p3
+	if minValue > maxValue {
+		minValue, maxValue = maxValue, minValue
+	}
+	include := func(t float64) {
+		if !(t > 0 && t < 1) {
+			return
+		}
+		r := 1 - t
+		v := r*r*r*p0 + 3*r*r*t*p1 + 3*r*t*t*p2 + t*t*t*p3
+		if v < minValue {
+			minValue = v
+		}
+		if v > maxValue {
+			maxValue = v
+		}
+	}
+	a := 3 * (-p0 + 3*p1 - 3*p2 + p3)
+	b := 6 * (p0 - 2*p1 + p2)
+	c := 3 * (p1 - p0)
+	if !finite(a) || !finite(b) || !finite(c) {
+		return minValue, maxValue
+	}
+	if math.Abs(a) < 1e-12 {
+		if math.Abs(b) >= 1e-12 {
+			include(-c / b)
+		}
+		return minValue, maxValue
+	}
+	discriminant := b*b - 4*a*c
+	if discriminant < 0 || !finite(discriminant) {
+		return minValue, maxValue
+	}
+	root := math.Sqrt(discriminant)
+	include((-b + root) / (2 * a))
+	include((-b - root) / (2 * a))
+	return minValue, maxValue
 }
 
 func (f *frame) growText(lines []TextLine) {
@@ -147,11 +202,11 @@ func (f *frame) growText(lines []TextLine) {
 		}
 		width := 0.0
 		for _, span := range line.Spans {
-			width += advanceString(line.Serif, line.FontSize, span.Text)
+			width += measureString(line.Serif, line.FontSize, span.Text)
 		}
 		f.growRect(textX, line.Baseline-line.FontSize, width, line.FontSize+8)
 		if line.Marker != "" {
-			markerWidth := advanceString(false, bodyFontSize, line.Marker)
+			markerWidth := measureString(false, bodyFontSize, line.Marker)
 			f.growRect(line.MarkerX, line.Baseline-bodyFontSize, markerWidth, bodyFontSize+8)
 		}
 		if line.Checkbox != nil {
@@ -162,7 +217,6 @@ func (f *frame) growText(lines []TextLine) {
 }
 
 func (f *frame) result() (x, y, width, height int) {
-	f.init()
 	x = int(math.Floor(f.left))
 	y = int(math.Floor(f.top))
 	right := int(math.Ceil(f.right))
@@ -180,7 +234,7 @@ func finishGraphics(g *Graphics, maxY float64, transparent bool) {
 		g.Width, g.Height = PageWidth, height
 		return
 	}
-	var f frame
+	f := frame{right: PageWidth, bottom: PageHeight}
 	for _, rc := range g.HighlightRects {
 		f.growRect(rc.X, rc.Y, rc.W, rc.H)
 	}

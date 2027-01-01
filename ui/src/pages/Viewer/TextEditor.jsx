@@ -1135,7 +1135,7 @@ export default function TextEditor({
     ) : null;
   }
 
-  const menuTop = Math.max(4, Math.min(handlePos.top - 6, 1872 * scale - 236));
+  const menuTop = Math.max(4, Math.min(handlePos.top - 6, frame.height * scale - 236));
   const menuLeft = Math.max(4, Math.min(handlePos.left - 188, pageWidth - 204));
 
   return (
