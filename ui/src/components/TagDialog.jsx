@@ -58,6 +58,7 @@ export default function TagDialog({
     sortTags([...knownTags, ...commonTags])
   );
   const [selected, setSelected] = useState(() => new Set(commonTags));
+  const [initialTags] = useState(commonTags);
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -116,8 +117,8 @@ export default function TagDialog({
         onClose?.();
         return;
       }
-      const add = Array.from(selected).filter((tag) => !commonTags.includes(tag));
-      const remove = commonTags.filter((tag) => !selected.has(tag));
+      const add = Array.from(selected).filter((tag) => !initialTags.includes(tag));
+      const remove = initialTags.filter((tag) => !selected.has(tag));
       if (add.length === 0 && remove.length === 0) {
         onClose?.();
         return;

@@ -7,6 +7,7 @@ import {
 } from "react";
 import { Link, useHistory, useLocation, useParams } from "react-router-dom";
 import { Document, Page as PdfPage, pdfjs } from "react-pdf";
+import { toast } from "react-toastify";
 
 import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
@@ -563,7 +564,6 @@ export default function ViewerPage() {
   const [quickBusy, setQuickBusy] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [textReady, setTextReady] = useState(false);
-  const [textSaveError, setTextSaveError] = useState("");
   const [textFocusSignal, setTextFocusSignal] = useState(0);
   const [overviewOpen, setOverviewOpen] = useState(false);
 
@@ -633,7 +633,6 @@ export default function ViewerPage() {
     setOverviewOpen(false);
     setPdfError("");
     setTextReady(false);
-    setTextSaveError("");
     setPageSvg({ url: "", svg: "" });
     setInkSvg({ url: "", svg: "" });
     setZoom(1);
@@ -1122,8 +1121,11 @@ export default function ViewerPage() {
     setPageNumber(nextNumber);
   }, [id]);
 
-  const handleUnsavedText = useCallback(() => {
-    setTextSaveError("Unsaved text could not be saved.");
+  const handleUnsavedText = useCallback((unsavedText) => {
+    toast.error(
+      `Unsaved text could not be saved. Copy it before closing:\n${unsavedText || ""}`,
+      { autoClose: false, closeOnClick: false }
+    );
   }, []);
 
   // Reload pages and metadata when another device changes this document.
@@ -1818,12 +1820,6 @@ export default function ViewerPage() {
             goToPage(target);
           }}
         />
-      )}
-
-      {textSaveError && doc.status === "ready" && (
-        <div className={styles.textAlert} role="alert">
-          {textSaveError}
-        </div>
       )}
 
       {!overviewOpen && (

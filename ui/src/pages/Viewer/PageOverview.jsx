@@ -232,17 +232,20 @@ function AddPageDialog({
   const [mode, setMode] = useState("blank");
   const [template, setTemplate] = useState("Blank");
 
-  const anchorIndex = pages.findIndex((page) => page.id === anchorId);
+  const currentAnchorId = pages.some((page) => page.id === anchorId)
+    ? anchorId
+    : pages[0]?.id || "";
+  const anchorIndex = pages.findIndex((page) => page.id === currentAnchorId);
   const anchorNumber = anchorIndex >= 0 ? pages[anchorIndex].pageNumber : 1;
   const isPdfLike = docType === "pdf" || docType === "epub";
 
   const submit = () => {
-    if (!anchorId || busy) return;
+    if (!currentAnchorId || busy) return;
     onSubmit({
-      beforePageId: position === "before" ? anchorId : "",
-      afterPageId: position === "after" ? anchorId : "",
+      beforePageId: position === "before" ? currentAnchorId : "",
+      afterPageId: position === "after" ? currentAnchorId : "",
       mode,
-      sourcePageId: mode === "copy" ? anchorId : "",
+      sourcePageId: mode === "copy" ? currentAnchorId : "",
       template,
     });
   };
@@ -267,7 +270,7 @@ function AddPageDialog({
             type="button"
             className={styles.footerPrimary}
             onClick={submit}
-            disabled={busy || !anchorId}
+            disabled={busy || !currentAnchorId}
           >
             {busy ? "Adding…" : "Add page"}
           </button>
@@ -302,7 +305,7 @@ function AddPageDialog({
             <select
               id="add-page-anchor"
               className={styles.select}
-              value={anchorId}
+              value={currentAnchorId}
               onChange={(event) => setAnchorId(event.target.value)}
             >
               {pages.map((page) => (

@@ -8,6 +8,7 @@ import {
 import styles from "./TextEditor.module.scss";
 
 const API = "/ui/api";
+const pendingPageSaves = new Map();
 const PAGE_W = 1404;
 const DEFAULT_FRAME = { x: 0, y: 0, width: PAGE_W, height: 1872 };
 const TEXT_OFFSET_X = 103;
@@ -336,6 +337,9 @@ export default function TextEditor({
   const conflictRef = useRef(false);
   const closingRef = useRef(false);
   const unsavedNotifiedRef = useRef(false);
+  const firstLoadDoneRef = useRef(false);
+  const refreshAfterLoadRef = useRef(false);
+  const refreshNowRef = useRef(null);
   const onHashChangeRef = useRef(onHashChange);
   const onUnsavedRef = useRef(onUnsavedChanges);
   const selectionRef = useRef(null);
@@ -471,68 +475,82 @@ export default function TextEditor({
       window.clearTimeout(saveTimerRef.current);
       saveTimerRef.current = null;
     }
-    if (savingRef.current || !dirtyRef.current) return;
+    const pageKey = `${docId}:${pageId}`;
+    if (savingRef.current) {
+      await pendingPageSaves.get(pageKey);
+      return;
+    }
+    if (!dirtyRef.current) return;
     savingRef.current = true;
-    try {
-      while (dirtyRef.current && !conflictRef.current) {
-        const sentVersion = versionRef.current;
-        const sentParas = cloneModel(modelRef.current);
-        setStatus("saving");
-        setSaveError("");
-        try {
-          const response = await fetch(
-            `${API}/documents/${encodeURIComponent(docId)}/pages/${encodeURIComponent(pageId)}/text`,
-            {
-              method: "PUT",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                expectedHash: hashRef.current || "",
-                paragraphs: sentParas,
-              }),
-            }
-          );
-          if (response.status === 409) {
-            const body = await response.json().catch(() => ({}));
-            conflictRef.current = true;
-            setStatus("error");
-            setConflictMessage(
-              body.error ||
-                "This page has changed on the server. Reload to see the latest version."
+    const task = (async () => {
+      try {
+        while (dirtyRef.current && !conflictRef.current) {
+          const sentVersion = versionRef.current;
+          const sentParas = cloneModel(modelRef.current);
+          setStatus("saving");
+          setSaveError("");
+          try {
+            const response = await fetch(
+              `${API}/documents/${encodeURIComponent(docId)}/pages/${encodeURIComponent(pageId)}/text`,
+              {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  expectedHash: hashRef.current || "",
+                  paragraphs: sentParas,
+                }),
+              }
             );
-            if (!closingRef.current) setDialogOpen(true);
-            break;
-          }
-          if (!response.ok) {
-            const body = await response.json().catch(() => ({}));
+            if (response.status === 409) {
+              const body = await response.json().catch(() => ({}));
+              conflictRef.current = true;
+              setStatus("error");
+              setConflictMessage(
+                body.error ||
+                  "This page has changed on the server. Reload to see the latest version."
+              );
+              if (!closingRef.current) setDialogOpen(true);
+              break;
+            }
+            if (!response.ok) {
+              const body = await response.json().catch(() => ({}));
+              setStatus("error");
+              setSaveError(body.error || "Could not save text.");
+              break;
+            }
+            const body = await response.json();
+            if (body && body.hash) {
+              hashRef.current = body.hash;
+              if (onHashChangeRef.current) onHashChangeRef.current(body.hash);
+            }
+            if (versionRef.current === sentVersion) {
+              dirtyRef.current = false;
+              setStatus("saved");
+            }
+          } catch (err) {
             setStatus("error");
-            setSaveError(body.error || "Could not save text.");
+            setSaveError("Could not save text. Check your connection.");
             break;
           }
-          const body = await response.json();
-          if (body && body.hash) {
-            hashRef.current = body.hash;
-            if (onHashChangeRef.current) onHashChangeRef.current(body.hash);
-          }
-          if (versionRef.current === sentVersion) {
-            dirtyRef.current = false;
-            setStatus("saved");
-          }
-        } catch (err) {
-          setStatus("error");
-          setSaveError("Could not save text. Check your connection.");
-          break;
+        }
+      } finally {
+        savingRef.current = false;
+        if (
+          closingRef.current &&
+          (dirtyRef.current || conflictRef.current) &&
+          !unsavedNotifiedRef.current
+        ) {
+          unsavedNotifiedRef.current = true;
+          const unsavedText = modelRef.current.map(paragraphText).join("\n");
+          if (onUnsavedRef.current) onUnsavedRef.current(unsavedText);
         }
       }
+    })();
+    pendingPageSaves.set(pageKey, task);
+    try {
+      await task;
     } finally {
-      savingRef.current = false;
-    }
-    if (
-      closingRef.current &&
-      (dirtyRef.current || conflictRef.current) &&
-      !unsavedNotifiedRef.current
-    ) {
-      unsavedNotifiedRef.current = true;
-      if (onUnsavedRef.current) onUnsavedRef.current();
+      if (pendingPageSaves.get(pageKey) === task) pendingPageSaves.delete(pageKey);
     }
   }, [docId, pageId]);
 
@@ -660,11 +678,16 @@ export default function TextEditor({
     closingRef.current = false;
     unsavedNotifiedRef.current = false;
     dirtyRef.current = false;
+    firstLoadDoneRef.current = false;
+    refreshAfterLoadRef.current = false;
     setLoaded(null);
     setStatus("idle");
     if (onReady) onReady(false);
     (async () => {
       try {
+        const pendingSave = pendingPageSaves.get(`${docId}:${pageId}`);
+        if (pendingSave) await pendingSave;
+        if (cancelled) return;
         const response = await fetch(
           `${API}/documents/${encodeURIComponent(docId)}/pages/${encodeURIComponent(pageId)}/text`,
           { cache: "no-store" }
@@ -677,6 +700,14 @@ export default function TextEditor({
         if (!cancelled) applyLoadedText(body);
       } catch (err) {
         if (!cancelled) setLoaded({ editable: false, rev: Date.now() });
+      } finally {
+        if (!cancelled) {
+          firstLoadDoneRef.current = true;
+          if (refreshAfterLoadRef.current) {
+            refreshAfterLoadRef.current = false;
+            if (refreshNowRef.current) refreshNowRef.current();
+          }
+        }
       }
     })();
     return () => {
@@ -703,6 +734,10 @@ export default function TextEditor({
       conflictRef.current;
 
     const onSync = async () => {
+      if (!firstLoadDoneRef.current) {
+        refreshAfterLoadRef.current = true;
+        return;
+      }
       if (hasUnsavedText()) return;
       const request = ++latestRequest;
       const editVersion = versionRef.current;
@@ -726,9 +761,11 @@ export default function TextEditor({
       }
     };
 
+    refreshNowRef.current = onSync;
     window.addEventListener("rm-sync", onSync);
     return () => {
       cancelled = true;
+      refreshNowRef.current = null;
       window.removeEventListener("rm-sync", onSync);
     };
   }, [docId, pageId, applyLoadedText]);
