@@ -105,7 +105,7 @@ func (app *App) Start() {
 func (app *App) Stop() {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	// app.hub.Stop()
+	app.hub.Stop()
 	if app.mqttBroker != nil {
 		if err := app.mqttBroker.Stop(); err != nil {
 			log.Errorf("Error stopping MQTT broker: %v", err)
@@ -115,7 +115,6 @@ func (app *App) Stop() {
 		log.Fatal("Server Shutdown:", err)
 	}
 }
-
 
 // NewApp constructs an app
 func NewApp(cfg *config.Config) App {

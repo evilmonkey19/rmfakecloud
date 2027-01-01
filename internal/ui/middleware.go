@@ -11,7 +11,8 @@ import (
 )
 
 const (
-	backendVersionKey string = "BackendVersion"
+	backendVersionKey     string = "BackendVersion"
+	tokenExpiryContextKey        = "tokenExpiry"
 )
 
 // IsAdmin checks if admin
@@ -67,6 +68,9 @@ func (app *ReactAppWrapper) authMiddleware() gin.HandlerFunc {
 
 		uid := common.SanitizeUid(claims.UserID)
 		c.Set(userIDContextKey, uid)
+		if claims.ExpiresAt != nil {
+			c.Set(tokenExpiryContextKey, claims.ExpiresAt.Time)
+		}
 
 		brid := claims.BrowserID
 		c.Set(browserIDContextKey, brid)

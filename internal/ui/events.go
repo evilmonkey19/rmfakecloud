@@ -10,6 +10,8 @@ import (
 
 const eventsPingInterval = 25 * time.Second
 
+var eventsMaxAge = time.Hour
+
 func (app *ReactAppWrapper) events(c *gin.Context) {
 	events, stop := app.h.Subscribe(userID(c))
 	defer stop()
@@ -23,9 +25,20 @@ func (app *ReactAppWrapper) events(c *gin.Context) {
 	ping := time.NewTicker(eventsPingInterval)
 	defer ping.Stop()
 
+	deadline := time.Now().Add(eventsMaxAge)
+	if expiry, ok := c.Get(tokenExpiryContextKey); ok {
+		if expires, ok := expiry.(time.Time); ok && expires.Before(deadline) {
+			deadline = expires
+		}
+	}
+	expires := time.NewTimer(time.Until(deadline))
+	defer expires.Stop()
+
 	for {
 		select {
 		case <-c.Request.Context().Done():
+			return
+		case <-expires.C:
 			return
 		case _, ok := <-events:
 			if !ok {
