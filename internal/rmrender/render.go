@@ -252,13 +252,14 @@ type v6Ink struct {
 	order int
 }
 
-func renderV6(data []byte, opts Options) ([]byte, error) {
+func renderV6(data []byte, opts Options, g *Graphics) ([]byte, error) {
 	doc, err := rm6.Parse(data)
 	if err != nil {
 		return nil, err
 	}
 	scene := doc.Scene()
 	b := &svgBuilder{maxY: PageHeight}
+	mapX := func(x float64) float64 { return x + PageWidth/2 }
 	var highlights []v6Ink
 	var inks []v6Ink
 	idx := 0
@@ -290,8 +291,6 @@ func renderV6(data []byte, opts Options) ([]byte, error) {
 		textHeight := layoutTextV6(&textSVG, &scene.RootText.Value, b)
 		_ = textHeight
 	}
-
-	mapX := func(x float64) float64 { return x + PageWidth/2 }
 
 	// Highlights go first, multiplied under the ink.
 	if len(highlights) > 0 {
@@ -339,13 +338,17 @@ func renderV6(data []byte, opts Options) ([]byte, error) {
 		b.add("</g>")
 	}
 
-	return finishSVG(b, opts)
+	return finishSVG(b, g, opts)
 }
 
-func finishSVG(b *svgBuilder, opts Options) ([]byte, error) {
+func finishSVG(b *svgBuilder, g *Graphics, opts Options) ([]byte, error) {
 	height := int(math.Ceil(b.maxY))
 	if height < PageHeight {
 		height = PageHeight
+	}
+	x, y, width := 0, 0, PageWidth
+	if !opts.Transparent {
+		x, y, width, height = g.X, g.Y, g.Width, g.Height
 	}
 	base := opts.FontBaseURL
 	if base == "" {
@@ -367,7 +370,7 @@ func finishSVG(b *svgBuilder, opts Options) ([]byte, error) {
 	serifBoldURL := fontURL("caladea-bold.ttf")
 	serifBoldItalicURL := fontURL("caladea-bolditalic.ttf")
 	var out strings.Builder
-	fmt.Fprintf(&out, `<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" role="img" aria-label="Page" style="text-rendering:geometricPrecision">`, PageWidth, height, PageWidth, height)
+	fmt.Fprintf(&out, `<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="%d %d %d %d" role="img" aria-label="Page" style="text-rendering:geometricPrecision">`, width, height, x, y, width, height)
 	out.WriteString(`<style>`)
 	fmt.Fprintf(&out, `@font-face{font-family:'RM Sans';src:url('%s') format('truetype');font-weight:100 900;font-style:normal}`+"\n", sansURL)
 	fmt.Fprintf(&out, `@font-face{font-family:'RM Sans';src:url('%s') format('truetype');font-weight:100 900;font-style:italic}`+"\n", italicURL)
@@ -377,14 +380,14 @@ func finishSVG(b *svgBuilder, opts Options) ([]byte, error) {
 	fmt.Fprintf(&out, `@font-face{font-family:'RM Serif';src:url('%s') format('truetype');font-weight:700;font-style:italic}`+"\n", serifBoldItalicURL)
 	out.WriteString(`</style>`)
 	if !opts.Transparent {
-		fmt.Fprintf(&out, `<rect x="0" y="0" width="%d" height="%d" fill="#ffffff"/>`, PageWidth, height)
+		fmt.Fprintf(&out, `<rect x="%d" y="%d" width="%d" height="%d" fill="#ffffff"/>`, x, y, width, height)
 	}
 	out.WriteString(b.String())
 	out.WriteString(`</svg>`)
 	return []byte(out.String()), nil
 }
 
-func renderLegacy(data []byte, opts Options) ([]byte, error) {
+func renderLegacy(data []byte, opts Options, g *Graphics) ([]byte, error) {
 	page := rm.New()
 	if err := page.UnmarshalBinary(data); err != nil {
 		return nil, err
@@ -472,26 +475,31 @@ func renderLegacy(data []byte, opts Options) ([]byte, error) {
 		}
 		b.add("</g>")
 	}
-	return finishSVG(b, opts)
+	return finishSVG(b, g, opts)
 }
 
 // RenderBlank renders an empty page (white or transparent).
 func RenderBlank(opts Options) []byte {
 	b := &svgBuilder{maxY: PageHeight}
-	out, _ := finishSVG(b, opts)
+	g := &Graphics{Width: PageWidth, Height: PageHeight}
+	out, _ := finishSVG(b, g, opts)
 	return out
 }
 
 // Render renders a .rm page (v3, v5 or v6) to an SVG document.
 func Render(data []byte, opts Options) ([]byte, error) {
+	g, err := Extract(data, opts)
+	if err != nil {
+		return nil, err
+	}
 	version, err := rm6.ParseHeaderVersion(data)
 	if err != nil {
 		return nil, err
 	}
 	if version == 6 {
-		return renderV6(data, opts)
+		return renderV6(data, opts, g)
 	}
-	return renderLegacy(data, opts)
+	return renderLegacy(data, opts, g)
 }
 
 // HasInk reports whether the page has visible content worth rendering.

@@ -22,7 +22,7 @@ import (
 const immutableCache = "private, max-age=31536000, immutable"
 
 // rendererVersion must change when rendering changes the page output.
-const rendererVersion = "1"
+const rendererVersion = "2"
 
 func pageVersion(entry *models.HashEntry) string {
 	inkHash := "none"

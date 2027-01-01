@@ -42,12 +42,157 @@ type Rect struct {
 
 // Graphics is a renderer-neutral description of a rendered page.
 type Graphics struct {
+	X, Y           int
 	Width          int
 	Height         int
 	HighlightRects []Rect
 	Highlights     []Stroke
 	Inks           []Stroke
 	Texts          []TextLine
+}
+
+type frame struct {
+	left, top, right, bottom float64
+	set                      bool
+}
+
+func finite(v float64) bool {
+	return !math.IsNaN(v) && !math.IsInf(v, 0)
+}
+
+func (f *frame) init() {
+	if f.set {
+		return
+	}
+	f.left, f.top = 0, 0
+	f.right, f.bottom = PageWidth, PageHeight
+	f.set = true
+}
+
+func (f *frame) growX(x float64) {
+	if !finite(x) {
+		return
+	}
+	f.init()
+	if x < -PageWidth {
+		x = -PageWidth
+	}
+	if x > 2*PageWidth {
+		x = 2 * PageWidth
+	}
+	if x < f.left {
+		f.left = x
+	}
+	if x > f.right {
+		f.right = x
+	}
+}
+
+func (f *frame) growY(y float64) {
+	if !finite(y) {
+		return
+	}
+	f.init()
+	if y < -PageHeight {
+		y = -PageHeight
+	}
+	if y < f.top {
+		f.top = y
+	}
+	if y > f.bottom {
+		f.bottom = y
+	}
+}
+
+func (f *frame) growPoint(x, y, radius float64) {
+	if !finite(x) || !finite(y) {
+		return
+	}
+	f.growX(x)
+	f.growY(y)
+	if !finite(radius) || radius <= 0 {
+		return
+	}
+	f.growX(x - radius)
+	f.growX(x + radius)
+	f.growY(y - radius)
+	f.growY(y + radius)
+}
+
+func (f *frame) growRect(x, y, w, h float64) {
+	if !finite(x) || !finite(y) || !finite(w) || !finite(h) {
+		return
+	}
+	f.growX(x)
+	f.growX(x + w)
+	f.growY(y)
+	f.growY(y + h)
+}
+
+func (f *frame) growStroke(points []StrokePoint, width float64) {
+	radius := width / 2
+	if !finite(radius) || radius <= 0 {
+		radius = 0
+	}
+	for _, p := range points {
+		f.growPoint(p.X, p.Y, radius)
+	}
+}
+
+func (f *frame) growText(lines []TextLine) {
+	for _, line := range lines {
+		textX := line.X
+		if line.Serif {
+			textX += headingOffsetX
+		}
+		width := 0.0
+		for _, span := range line.Spans {
+			width += advanceString(line.Serif, line.FontSize, span.Text)
+		}
+		f.growRect(textX, line.Baseline-line.FontSize, width, line.FontSize+8)
+		if line.Marker != "" {
+			markerWidth := advanceString(false, bodyFontSize, line.Marker)
+			f.growRect(line.MarkerX, line.Baseline-bodyFontSize, markerWidth, bodyFontSize+8)
+		}
+		if line.Checkbox != nil {
+			cb := line.Checkbox
+			f.growRect(cb.X-1, cb.Y-1, cb.W+2, cb.H+2)
+		}
+	}
+}
+
+func (f *frame) result() (x, y, width, height int) {
+	f.init()
+	x = int(math.Floor(f.left))
+	y = int(math.Floor(f.top))
+	right := int(math.Ceil(f.right))
+	bottom := int(math.Ceil(f.bottom))
+	return x, y, right - x, bottom - y
+}
+
+func finishGraphics(g *Graphics, maxY float64, transparent bool) {
+	height := int(math.Ceil(maxY))
+	if height < PageHeight {
+		height = PageHeight
+	}
+	if transparent {
+		g.X, g.Y = 0, 0
+		g.Width, g.Height = PageWidth, height
+		return
+	}
+	var f frame
+	for _, rc := range g.HighlightRects {
+		f.growRect(rc.X, rc.Y, rc.W, rc.H)
+	}
+	for _, st := range g.Highlights {
+		f.growStroke(st.Points, st.Width)
+	}
+	for _, st := range g.Inks {
+		f.growStroke(st.Points, st.Width)
+	}
+	f.growText(g.Texts)
+	f.growY(maxY)
+	g.X, g.Y, g.Width, g.Height = f.result()
 }
 
 func parseHexRGB(s string) (uint8, uint8, uint8) {
@@ -150,10 +295,7 @@ func extractV6(data []byte, opts Options) (*Graphics, error) {
 		cl, alpha := rgbaColor(l.ColorRGBA, l.Color)
 		g.Inks = append(g.Inks, strokeFromLine(l.Points, lineWidth(l.Points, l.Tool), cl, alpha, l.Tool, mapX))
 	}
-	g.Height = int(math.Ceil(maxY))
-	if g.Height < PageHeight {
-		g.Height = PageHeight
-	}
+	finishGraphics(g, maxY, opts.Transparent)
 	return g, nil
 }
 
@@ -226,10 +368,7 @@ func extractLegacy(data []byte, opts Options) (*Graphics, error) {
 			}
 		}
 	}
-	g.Height = int(math.Ceil(maxY))
-	if g.Height < PageHeight {
-		g.Height = PageHeight
-	}
+	finishGraphics(g, maxY, opts.Transparent)
 	return g, nil
 }
 
