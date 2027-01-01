@@ -174,6 +174,9 @@ func pathForPoints(points []rm6.Point, mapX func(float64) float64) string {
 		return sb.String()
 	}
 	// Catmull-Rom to cubic Bezier for smooth ink.
+	strokePoint := func(p rm6.Point) StrokePoint {
+		return StrokePoint{X: float64(p.X), Y: float64(p.Y)}
+	}
 	for i := 0; i < n-1; i++ {
 		p0 := points[i]
 		if i > 0 {
@@ -185,18 +188,15 @@ func pathForPoints(points []rm6.Point, mapX func(float64) float64) string {
 		if i+2 < n {
 			p3 = points[i+2]
 		}
-		c1x := float64(p1.X) + (float64(p2.X)-float64(p0.X))/6
-		c1y := float64(p1.Y) + (float64(p2.Y)-float64(p0.Y))/6
-		c2x := float64(p2.X) - (float64(p3.X)-float64(p1.X))/6
-		c2y := float64(p2.Y) - (float64(p3.Y)-float64(p1.Y))/6
+		c1, c2 := CurveControls(strokePoint(p0), strokePoint(p1), strokePoint(p2), strokePoint(p3))
 		sb.WriteString("C")
-		sb.WriteString(fnum(mapX(c1x)))
+		sb.WriteString(fnum(mapX(c1.X)))
 		sb.WriteString(" ")
-		sb.WriteString(fnum(c1y))
+		sb.WriteString(fnum(c1.Y))
 		sb.WriteString(" ")
-		sb.WriteString(fnum(mapX(c2x)))
+		sb.WriteString(fnum(mapX(c2.X)))
 		sb.WriteString(" ")
-		sb.WriteString(fnum(c2y))
+		sb.WriteString(fnum(c2.Y))
 		sb.WriteString(" ")
 		sb.WriteString(fnum(mapX(float64(p2.X))))
 		sb.WriteString(" ")
@@ -259,7 +259,6 @@ func renderV6(data []byte, opts Options, g *Graphics) ([]byte, error) {
 	}
 	scene := doc.Scene()
 	b := &svgBuilder{maxY: PageHeight}
-	mapX := func(x float64) float64 { return x + PageWidth/2 }
 	var highlights []v6Ink
 	var inks []v6Ink
 	idx := 0
@@ -291,6 +290,8 @@ func renderV6(data []byte, opts Options, g *Graphics) ([]byte, error) {
 		textHeight := layoutTextV6(&textSVG, &scene.RootText.Value, b)
 		_ = textHeight
 	}
+
+	mapX := func(x float64) float64 { return x + PageWidth/2 }
 
 	// Highlights go first, multiplied under the ink.
 	if len(highlights) > 0 {
@@ -342,14 +343,7 @@ func renderV6(data []byte, opts Options, g *Graphics) ([]byte, error) {
 }
 
 func finishSVG(b *svgBuilder, g *Graphics, opts Options) ([]byte, error) {
-	height := int(math.Ceil(b.maxY))
-	if height < PageHeight {
-		height = PageHeight
-	}
-	x, y, width := 0, 0, PageWidth
-	if !opts.Transparent {
-		x, y, width, height = g.X, g.Y, g.Width, g.Height
-	}
+	x, y, width, height := g.X, g.Y, g.Width, g.Height
 	base := opts.FontBaseURL
 	if base == "" {
 		base = "/fonts/"
