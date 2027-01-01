@@ -3,7 +3,8 @@ import { BrowserRouter as Router, Route, Switch, useLocation } from "react-route
 import { ToastContainer } from 'react-toastify';
 
 import apiService from "./services/api.service";
-import { AuthProvider } from "./common/useAuthContext";
+import { AuthProvider, useAuthState } from "./common/useAuthContext";
+import { startLiveSync } from "./common/liveSync";
 import Role from "./common/Role";
 import { PrivateRoute } from "./components/PrivateRoute";
 import AppShell from "./components/AppShell";
@@ -96,6 +97,17 @@ function ShellRoutes() {
   );
 }
 
+function LiveSyncConnection() {
+  const { state: { user } } = useAuthState();
+
+  useEffect(() => {
+    if (!user) return undefined;
+    return startLiveSync();
+  }, [user]);
+
+  return null;
+}
+
 export default function App() {
 
   useEffect(() => {
@@ -105,6 +117,7 @@ export default function App() {
   return (
     <>
       <AuthProvider>
+        <LiveSyncConnection />
         <Router>
           <AppContent />
         </Router>

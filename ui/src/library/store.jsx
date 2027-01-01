@@ -79,7 +79,12 @@ export function LibraryProvider({ children }) {
       const data = await apiService.library();
       if (!aliveRef.current || requestId !== requestRef.current) return;
       const list = Array.isArray(data?.entries) ? data.entries : [];
+      const ids = new Set(list.map((entry) => entry.id));
       setEntries(list);
+      setSelection((prev) => {
+        const next = new Set([...prev].filter((id) => ids.has(id)));
+        return next.size === prev.size ? prev : next;
+      });
       setPages(Array.isArray(data?.pages) ? data.pages : []);
       setError(null);
     } catch (err) {
@@ -109,6 +114,11 @@ export function LibraryProvider({ children }) {
     if (revision === 0) return;
     reload();
   }, [revision, reload]);
+
+  useEffect(() => {
+    window.addEventListener("rm-sync", reload);
+    return () => window.removeEventListener("rm-sync", reload);
+  }, [reload]);
 
   useEffect(() => {
     try {
