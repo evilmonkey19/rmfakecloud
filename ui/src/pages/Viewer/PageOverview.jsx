@@ -49,15 +49,6 @@ function PageTagDialog({ open, pages, selectedIds, onClose, onSubmit }) {
   const [newTag, setNewTag] = useState("");
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    if (!open) return;
-    setAdd(new Set());
-    setRemove(new Set());
-    setExtraTags([]);
-    setNewTag("");
-    setBusy(false);
-  }, [open, selectedIds]);
-
   const selectedPages = useMemo(
     () => pages.filter((page) => selectedIds.includes(page.id)),
     [pages, selectedIds]
@@ -240,15 +231,6 @@ function AddPageDialog({
   const [position, setPosition] = useState("after");
   const [mode, setMode] = useState("blank");
   const [template, setTemplate] = useState("Blank");
-
-  useEffect(() => {
-    if (!open) return;
-    const valid = pages.some((page) => page.id === defaultAnchorId);
-    setAnchorId(valid ? defaultAnchorId : pages[0]?.id || "");
-    setPosition("after");
-    setMode("blank");
-    setTemplate("Blank");
-  }, [open, pages, defaultAnchorId]);
 
   const anchorIndex = pages.findIndex((page) => page.id === anchorId);
   const anchorNumber = anchorIndex >= 0 ? pages[anchorIndex].pageNumber : 1;

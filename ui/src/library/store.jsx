@@ -79,10 +79,14 @@ export function LibraryProvider({ children }) {
       const data = await apiService.library();
       if (!aliveRef.current || requestId !== requestRef.current) return;
       const list = Array.isArray(data?.entries) ? data.entries : [];
-      const ids = new Set(list.map((entry) => entry.id));
+      const activeIds = new Set(
+        list
+          .filter((entry) => !entry.trashed && entry.parent !== "trash")
+          .map((entry) => entry.id)
+      );
       setEntries(list);
       setSelection((prev) => {
-        const next = new Set([...prev].filter((id) => ids.has(id)));
+        const next = new Set([...prev].filter((id) => activeIds.has(id)));
         return next.size === prev.size ? prev : next;
       });
       setPages(Array.isArray(data?.pages) ? data.pages : []);

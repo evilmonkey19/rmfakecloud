@@ -11,13 +11,6 @@ export default function RenameDialog({ open, entry, onClose, onSubmit }) {
 
   useEffect(() => {
     if (!open) return;
-    setName(entry?.name || "");
-    setError("");
-    setBusy(false);
-  }, [open, entry]);
-
-  useEffect(() => {
-    if (!open) return;
     const timer = window.setTimeout(() => {
       inputRef.current?.focus();
       inputRef.current?.select();

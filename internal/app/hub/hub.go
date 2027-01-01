@@ -33,7 +33,6 @@ type Hub struct {
 	subscribes   chan *subscriber
 	unsubscribes chan *subscriber
 	stops        chan chan struct{}
-	stopped      bool
 }
 
 // DocumentNotification notification of something
@@ -235,7 +234,6 @@ func NewHub() *Hub {
 type subscriber struct {
 	uid    string
 	events chan struct{}
-	ready  chan struct{}
 }
 
 // Subscribe gives the sync events of one user and a function to stop them.
@@ -243,10 +241,8 @@ func (h *Hub) Subscribe(uid string) (<-chan struct{}, func()) {
 	sub := &subscriber{
 		uid:    uid,
 		events: make(chan struct{}, 1),
-		ready:  make(chan struct{}),
 	}
 	h.subscribes <- sub
-	<-sub.ready
 	return sub.events, func() {
 		h.unsubscribes <- sub
 	}
@@ -290,49 +286,52 @@ func (h *Hub) start() {
 			log.Info("hub: dispatching notification")
 			h.send(c)
 		case sub := <-h.subscribes:
-			if h.stopped {
-				close(sub.events)
-				close(sub.ready)
-				continue
-			}
-			subs, ok := h.subscribers[sub.uid]
-			if !ok {
-				subs = make(map[*subscriber]struct{})
-				h.subscribers[sub.uid] = subs
-			}
-			subs[sub] = struct{}{}
-			close(sub.ready)
+			h.subscribe(sub)
 		case sub := <-h.unsubscribes:
-			if h.stopped {
-				continue
-			}
-			subs, ok := h.subscribers[sub.uid]
-			if !ok {
-				continue
-			}
-			if _, ok := subs[sub]; !ok {
-				continue
-			}
-			delete(subs, sub)
-			close(sub.events)
-			if len(subs) == 0 {
-				delete(h.subscribers, sub.uid)
-			}
+			h.unsubscribe(sub)
 		case done := <-h.stops:
-			if h.stopped {
-				close(done)
-				continue
-			}
-			h.stopped = true
-			for uid, subs := range h.subscribers {
-				for sub := range subs {
-					close(sub.events)
-				}
-				delete(h.subscribers, uid)
-			}
+			h.stopSubscribers()
 			close(done)
 		}
 	}
+}
+
+func (h *Hub) subscribe(sub *subscriber) {
+	// a nil map means the hub was stopped
+	if h.subscribers == nil {
+		close(sub.events)
+		return
+	}
+	subs, ok := h.subscribers[sub.uid]
+	if !ok {
+		subs = make(map[*subscriber]struct{})
+		h.subscribers[sub.uid] = subs
+	}
+	subs[sub] = struct{}{}
+}
+
+func (h *Hub) unsubscribe(sub *subscriber) {
+	subs, ok := h.subscribers[sub.uid]
+	if !ok {
+		return
+	}
+	if _, ok := subs[sub]; !ok {
+		return
+	}
+	delete(subs, sub)
+	close(sub.events)
+	if len(subs) == 0 {
+		delete(h.subscribers, sub.uid)
+	}
+}
+
+func (h *Hub) stopSubscribers() {
+	for _, subs := range h.subscribers {
+		for sub := range subs {
+			close(sub.events)
+		}
+	}
+	h.subscribers = nil
 }
 
 type wsClient struct {

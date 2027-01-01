@@ -4,13 +4,6 @@ import { useLibrary } from "../library/store";
 import Dialog from "./Dialog";
 import styles from "./TagDialog.module.scss";
 
-const keyOf = (list) =>
-  (list || [])
-    .map((tag) => String(tag).trim())
-    .filter(Boolean)
-    .sort((a, b) => a.localeCompare(b))
-    .join("\u0000");
-
 const sortTags = (list) =>
   Array.from(new Set(list.map((tag) => String(tag).trim()).filter(Boolean))).sort(
     (a, b) => a.localeCompare(b)
@@ -52,8 +45,6 @@ export default function TagDialog({
     );
   }, [libraryMode, selectedTags, selectedEntries]);
 
-  const commonKey = useMemo(() => keyOf(commonTags), [commonTags]);
-
   const knownTags = useMemo(() => {
     if (!libraryMode) return sortTags(existingTags || []);
     const names = [];
@@ -63,25 +54,14 @@ export default function TagDialog({
     return sortTags(names);
   }, [libraryMode, existingTags, library.entries, library.pages, commonTags]);
 
-  const knownKey = useMemo(() => keyOf(knownTags), [knownTags]);
-
-  const [available, setAvailable] = useState(knownTags);
+  const [available, setAvailable] = useState(() =>
+    sortTags([...knownTags, ...commonTags])
+  );
   const [selected, setSelected] = useState(() => new Set(commonTags));
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    if (!open) return;
-    setAvailable(sortTags([...knownTags, ...commonTags]));
-    setSelected(new Set(commonTags));
-    setAdding(false);
-    setDraft("");
-    setBusy(false);
-    setError("");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, commonKey, knownKey]);
 
   useEffect(() => {
     if (!adding) return undefined;

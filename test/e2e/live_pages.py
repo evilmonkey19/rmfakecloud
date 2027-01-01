@@ -26,10 +26,6 @@ async def ids(page, prefix):
             .filter((e) => e.name.startsWith(prefix)).map((e) => [e.name, e.id]))""", prefix)
 
 
-def card(page, name):
-    return page.locator(f'[data-item-id][data-name="{name}"]')
-
-
 async def seen(locator, state="visible", timeout=3000):
     """Seconds until the locator reaches the state, or None."""
     start = time.perf_counter()

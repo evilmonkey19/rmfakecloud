@@ -166,7 +166,8 @@ export default function ExportDialog({
     setProgress(null);
     setError("");
     setNotice("");
-  }, [open, entry?.id, page, total]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, entry?.id]);
 
   const selectedCount = useMemo(() => {
     if (rangeMode === "current") return 1;
