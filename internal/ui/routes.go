@@ -62,6 +62,8 @@ func (app *ReactAppWrapper) RegisterRoutes(router *gin.Engine) {
 		app.h.NotifySync(uid, br)
 	})
 
+	auth.GET("events", app.events)
+
 	auth.GET("newcode", app.newCode)
 	auth.GET("connect/code", app.connectCode)
 
