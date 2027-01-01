@@ -25,7 +25,7 @@ const (
 )
 
 // rendererVersion must change when rendering changes the page output.
-const rendererVersion = "2"
+const rendererVersion = "3"
 
 func pageVersion(entry *models.HashEntry) string {
 	inkHash := "none"

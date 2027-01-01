@@ -357,7 +357,7 @@ func (d *Document) renderPDF(ctx context.Context, rng Range, out io.Writer, prog
 			scale := notebookHeight / deviceHeight
 			pageW, pageH := notebookWidth, notebookHeight
 			originX, originY := 0.0, 0.0
-			if d.FileType == "notebook" && (g.X != 0 || g.Y != 0 || g.Width != rmrender.PageWidth || g.Height != rmrender.PageHeight) {
+			if d.FileType != "epub" && d.FileType != "pdf" && (g.X != 0 || g.Y != 0 || g.Width != rmrender.PageWidth || g.Height != rmrender.PageHeight) {
 				pageW = float64(g.Width) * scale
 				pageH = float64(g.Height) * scale
 				originX, originY = float64(g.X), float64(g.Y)
