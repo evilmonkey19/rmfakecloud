@@ -622,6 +622,7 @@ export default function PageOverview({
   onOpenPage,
 }) {
   const [selected, setSelected] = useState(() => new Set());
+  const selectionChangesRef = useRef(0);
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState(null);
   const [dragIds, setDragIds] = useState([]);
@@ -654,6 +655,7 @@ export default function PageOverview({
   const allSelected = pages.length > 0 && selectedIds.length === pages.length;
 
   const toggle = useCallback((id) => {
+    selectionChangesRef.current += 1;
     setSelected((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
@@ -663,6 +665,7 @@ export default function PageOverview({
   }, []);
 
   const toggleAll = () => {
+    selectionChangesRef.current += 1;
     if (allSelected) setSelected(new Set());
     else setSelected(new Set(pages.map((page) => page.id)));
   };
@@ -672,11 +675,14 @@ export default function PageOverview({
   const runChange = useCallback(
     async (action, successMessage, { keepSelection = false } = {}) => {
       if (busy) return false;
+      const selectionChanges = selectionChangesRef.current;
       setBusy(true);
       try {
         await action();
         await onReload();
-        if (!keepSelection) clearSelection();
+        if (!keepSelection && selectionChanges === selectionChangesRef.current) {
+          clearSelection();
+        }
         if (successMessage) toast.success(successMessage);
         return true;
       } catch (error) {

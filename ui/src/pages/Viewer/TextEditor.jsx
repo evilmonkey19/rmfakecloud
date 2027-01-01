@@ -318,6 +318,7 @@ export default function TextEditor({
   const lastHistoryKindRef = useRef("");
   const lastHistoryTimeRef = useRef(0);
   const versionRef = useRef(0);
+  const dirtyRef = useRef(false);
   const savingRef = useRef(false);
   const saveTimerRef = useRef(null);
   const conflictRef = useRef(false);
@@ -487,6 +488,7 @@ export default function TextEditor({
         if (onHashChange) onHashChange(body.hash);
       }
       if (versionRef.current === sentVersion) {
+        dirtyRef.current = false;
         setStatus("saved");
       } else {
         setStatus("saving");
@@ -519,6 +521,7 @@ export default function TextEditor({
   const noteModelChange = useCallback(
     (kind, record = true) => {
       if (record) recordHistory(kind, cloneModel(modelRef.current));
+      dirtyRef.current = true;
       versionRef.current += 1;
       setStatus("saving");
       setSaveError("");
@@ -573,6 +576,7 @@ export default function TextEditor({
       setMenuOpen(false);
       setDialogOpen(false);
       conflictRef.current = false;
+      dirtyRef.current = false;
       versionRef.current = 0;
       setStatus("idle");
       setSaveError("");
@@ -589,6 +593,7 @@ export default function TextEditor({
   // Load text when the page changes.
   useEffect(() => {
     let cancelled = false;
+    dirtyRef.current = false;
     setLoaded(null);
     setStatus("idle");
     if (onReady) onReady(false);
@@ -633,6 +638,70 @@ export default function TextEditor({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [docId, pageId]);
+
+  // Show edits from another device only when nothing local is waiting to save.
+  useEffect(() => {
+    let cancelled = false;
+    let latestRequest = 0;
+    const hasUnsavedText = () =>
+      dirtyRef.current ||
+      savingRef.current ||
+      saveTimerRef.current !== null ||
+      conflictRef.current;
+
+    const onSync = async () => {
+      if (hasUnsavedText()) return;
+      const request = ++latestRequest;
+      const editVersion = versionRef.current;
+      const isStale = () =>
+        cancelled ||
+        request !== latestRequest ||
+        versionRef.current !== editVersion ||
+        hasUnsavedText();
+      try {
+        const response = await fetch(
+          `${API}/documents/${encodeURIComponent(docId)}/pages/${encodeURIComponent(pageId)}/text`,
+          { cache: "no-store" }
+        );
+        if (!response.ok || isStale()) return;
+        const body = await response.json();
+        if (isStale() || !body.editable) return;
+        if ((body.hash || "") === hashRef.current) return;
+
+        const paras = normalizeParagraphs(body.paragraphs);
+        hashRef.current = body.hash || "";
+        layoutRef.current = {
+          posX: typeof body.posX === "number" ? body.posX : -468,
+          posY: typeof body.posY === "number" ? body.posY : 234,
+          width: typeof body.width === "number" && body.width > 0 ? body.width : 936,
+        };
+        modelRef.current = paras;
+        historyRef.current = [cloneModel(paras)];
+        historyIndexRef.current = 0;
+        lastHistoryKindRef.current = "";
+        setStatus("idle");
+        setSaveError("");
+
+        const flow = flowRef.current;
+        if (flow) {
+          const selection =
+            document.activeElement === flow ? selectionOffsets(flow) : null;
+          renderModelTo(flow, paras);
+          if (selection) restoreSelection(flow, selection);
+        }
+        updateHandleSoon();
+        updateCaretSoon();
+      } catch (err) {
+        // Keep the current text when the refresh itself cannot be loaded.
+      }
+    };
+
+    window.addEventListener("rm-sync", onSync);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("rm-sync", onSync);
+    };
+  }, [docId, pageId, updateHandleSoon, updateCaretSoon]);
 
   // Render the loaded model into the contenteditable flow.
   useLayoutEffect(() => {

@@ -5,7 +5,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { useHistory, useLocation, useParams } from "react-router-dom";
+import { Link, useHistory, useLocation, useParams } from "react-router-dom";
 import { Document, Page as PdfPage, pdfjs } from "react-pdf";
 
 import "react-pdf/dist/Page/AnnotationLayer.css";
@@ -590,6 +590,7 @@ export default function ViewerPage() {
   const pinchRef = useRef(null);
   const pagesRef = useRef(doc.pages);
   const overviewButtonRef = useRef(null);
+  const reloadRequestRef = useRef(0);
 
   zoomRef.current = zoom;
   pageRef.current = pageNumber;
@@ -767,10 +768,10 @@ export default function ViewerPage() {
   const pageWidth = renderWidth;
   const pageFrame = useMemo(
     () =>
-      pageSvg.svg && pageSvg.url === pageMeta?.svgUrl
+      pageSvg.svg && pageSvg.pageId === pageMeta?.id
         ? frameFromSvg(pageSvg.svg)
         : DEFAULT_FRAME,
-    [pageSvg, pageMeta?.svgUrl]
+    [pageSvg, pageMeta?.id]
   );
 
   // Fetch an SVG once and keep it for neighbour preloading.
@@ -795,25 +796,21 @@ export default function ViewerPage() {
     if ((viewerKind !== "notebook" && !notePage) || !pageMeta) return undefined;
     let cancelled = false;
     const url = pageMeta.svgUrl;
-    if (svgPromises.current.has(url)) {
-      const cached = svgPromises.current.get(url);
-      cached
-        .then((svg) => {
-          if (!cancelled) setPageSvg({ url, svg });
-        })
-        .catch(() => {
-          if (!cancelled) setPageSvg({ url, svg: "", error: true });
-        });
-    } else {
-      setPageSvg({ url: "", svg: "" });
-      fetchSvg(url)
-        .then((svg) => {
-          if (!cancelled) setPageSvg({ url, svg });
-        })
-        .catch(() => {
-          if (!cancelled) setPageSvg({ url, svg: "", error: true });
-        });
+    const pageId = pageMeta.id;
+    // Keep the current page's SVG up while a new version loads so the text
+    // editor (and its focus and selection) is not replaced by a placeholder.
+    if (!svgPromises.current.has(url)) {
+      setPageSvg((prev) =>
+        prev.pageId === pageId ? prev : { url: "", svg: "", pageId }
+      );
     }
+    fetchSvg(url)
+      .then((svg) => {
+        if (!cancelled) setPageSvg({ url, svg, pageId });
+      })
+      .catch(() => {
+        if (!cancelled) setPageSvg({ url, svg: "", error: true, pageId });
+      });
     // Warm the neighbouring pages.
     const next = doc.pages[pageNumber];
     const prev = doc.pages[pageNumber - 2];
@@ -1035,7 +1032,40 @@ export default function ViewerPage() {
   }, [history, id, quickBusy]);
 
   const reloadPages = useCallback(async () => {
-    const pagesData = await apiService.documentPages(id);
+    const requestId = ++reloadRequestRef.current;
+    let libraryData;
+    try {
+      libraryData = await apiService.library();
+    } catch (error) {
+      return;
+    }
+    if (requestId !== reloadRequestRef.current) return;
+
+    const entries = Array.isArray(libraryData?.entries)
+      ? libraryData.entries
+      : [];
+    const entry = entries.find((item) => item.id === id) || null;
+    if (!entry || entry.type === "folder" || entry.trashed) {
+      setOverviewOpen(false);
+      setError("This document has been removed.");
+      setDoc({
+        status: "error",
+        fileType: "",
+        pages: [],
+        entry: null,
+        payloadInfo: null,
+      });
+      return;
+    }
+
+    let pagesData;
+    try {
+      pagesData = await apiService.documentPages(id);
+    } catch (error) {
+      return;
+    }
+    if (requestId !== reloadRequestRef.current) return;
+
     const nextPages = Array.isArray(pagesData.pages) ? pagesData.pages : [];
     const prevPages = pagesRef.current || [];
     const currentId = prevPages[pageRef.current - 1]?.id;
@@ -1044,19 +1074,39 @@ export default function ViewerPage() {
       const found = currentId
         ? nextPages.findIndex((page) => page.id === currentId)
         : -1;
-      nextNumber = found >= 0 ? found + 1 : clampPage(nextNumber, nextPages.length);
+      nextNumber =
+        found >= 0 ? found + 1 : clampPage(nextNumber, nextPages.length);
     } else {
       nextNumber = 1;
     }
+    const fileType = String(pagesData.fileType || "").toLowerCase();
     pagesRef.current = nextPages;
     setDoc((prev) => ({
       ...prev,
-      fileType: String(pagesData.fileType || prev.fileType || "").toLowerCase(),
+      fileType: fileType || prev.fileType,
       pages: nextPages,
+      entry,
+      payloadInfo:
+        fileType === "notebook"
+          ? null
+          : prev.payloadInfo || {
+              kind: fileType === "epub" ? "epub" : "pdf",
+              payloadUrl: payloadUrlFor(id),
+            },
     }));
     setTotalPages(nextPages.length);
     setPageNumber(nextNumber);
   }, [id]);
+
+  // Reload pages and metadata when another device changes this document.
+  useEffect(() => {
+    if (doc.status !== "ready") return undefined;
+    window.addEventListener("rm-sync", reloadPages);
+    return () => {
+      reloadRequestRef.current += 1;
+      window.removeEventListener("rm-sync", reloadPages);
+    };
+  }, [doc.status, reloadPages]);
 
   // Keep the URL page parameter in sync.
   useEffect(() => {
@@ -1751,6 +1801,7 @@ export default function ViewerPage() {
           <div className={styles.loadingState} role="alert">
             <h1 className={styles.errorHeading}>Document</h1>
             <p>{error || "Could not open this document."}</p>
+            <Link to="/">Back to library</Link>
           </div>
         )}
 
@@ -1768,7 +1819,7 @@ export default function ViewerPage() {
                 {(viewerKind === "notebook" || notePage) &&
                   (pageMeta &&
                   pageSvg.svg &&
-                  pageSvg.url === pageMeta.svgUrl ? (
+                  pageSvg.pageId === pageMeta.id ? (
                     <>
                       <div
                         ref={pageSvgHostRef}
