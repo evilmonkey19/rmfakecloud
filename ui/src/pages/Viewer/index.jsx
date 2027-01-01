@@ -563,6 +563,7 @@ export default function ViewerPage() {
   const [quickBusy, setQuickBusy] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [textReady, setTextReady] = useState(false);
+  const [textSaveError, setTextSaveError] = useState("");
   const [textFocusSignal, setTextFocusSignal] = useState(0);
   const [overviewOpen, setOverviewOpen] = useState(false);
 
@@ -632,6 +633,7 @@ export default function ViewerPage() {
     setOverviewOpen(false);
     setPdfError("");
     setTextReady(false);
+    setTextSaveError("");
     setPageSvg({ url: "", svg: "" });
     setInkSvg({ url: "", svg: "" });
     setZoom(1);
@@ -809,7 +811,14 @@ export default function ViewerPage() {
         if (!cancelled) setPageSvg({ url, svg, pageId });
       })
       .catch(() => {
-        if (!cancelled) setPageSvg({ url, svg: "", error: true, pageId });
+        // Keep the last good picture (and the editor over it) on a failed load.
+        if (!cancelled) {
+          setPageSvg((prev) =>
+            prev.pageId === pageId && prev.svg
+              ? prev
+              : { url: "", svg: "", error: true, pageId }
+          );
+        }
       });
     // Warm the neighbouring pages.
     const next = doc.pages[pageNumber];
@@ -1033,12 +1042,7 @@ export default function ViewerPage() {
 
   const reloadPages = useCallback(async () => {
     const requestId = ++reloadRequestRef.current;
-    let libraryData;
-    try {
-      libraryData = await apiService.library();
-    } catch (error) {
-      return;
-    }
+    const libraryData = await apiService.library();
     if (requestId !== reloadRequestRef.current) return;
 
     const entries = Array.isArray(libraryData?.entries)
@@ -1058,28 +1062,46 @@ export default function ViewerPage() {
       return;
     }
 
-    let pagesData;
-    try {
-      pagesData = await apiService.documentPages(id);
-    } catch (error) {
-      return;
-    }
+    const pagesData = await apiService.documentPages(id);
     if (requestId !== reloadRequestRef.current) return;
 
     const nextPages = Array.isArray(pagesData.pages) ? pagesData.pages : [];
     const prevPages = pagesRef.current || [];
-    const currentId = prevPages[pageRef.current - 1]?.id;
+    const currentIndex = pageRef.current - 1;
+    const currentId = prevPages[currentIndex]?.id;
+    const fileType = String(pagesData.fileType || "").toLowerCase();
     let nextNumber = pageRef.current;
     if (nextPages.length > 0) {
       const found = currentId
         ? nextPages.findIndex((page) => page.id === currentId)
         : -1;
-      nextNumber =
-        found >= 0 ? found + 1 : clampPage(nextNumber, nextPages.length);
-    } else {
-      nextNumber = 1;
+      if (found >= 0) {
+        nextNumber = found + 1;
+      } else {
+        // Look in the old order so pages removed before this one do not shift the choice.
+        let nearest = -1;
+        for (
+          let distance = 1;
+          distance < prevPages.length && nearest < 0;
+          distance += 1
+        ) {
+          for (const oldIndex of [currentIndex + distance, currentIndex - distance]) {
+            if (oldIndex < 0 || oldIndex >= prevPages.length) continue;
+            const index = nextPages.findIndex(
+              (page) => page.id === prevPages[oldIndex].id
+            );
+            if (index >= 0) {
+              nearest = index;
+              break;
+            }
+          }
+        }
+        nextNumber =
+          nearest >= 0
+            ? nearest + 1
+            : clampPage(pageRef.current, nextPages.length);
+      }
     }
-    const fileType = String(pagesData.fileType || "").toLowerCase();
     pagesRef.current = nextPages;
     setDoc((prev) => ({
       ...prev,
@@ -1094,19 +1116,36 @@ export default function ViewerPage() {
               payloadUrl: payloadUrlFor(id),
             },
     }));
-    setTotalPages(nextPages.length);
+    if (nextPages.length > 0 || fileType === "notebook") {
+      setTotalPages(nextPages.length);
+    }
     setPageNumber(nextNumber);
   }, [id]);
+
+  const handleUnsavedText = useCallback(() => {
+    setTextSaveError("Unsaved text could not be saved.");
+  }, []);
 
   // Reload pages and metadata when another device changes this document.
   useEffect(() => {
     if (doc.status !== "ready") return undefined;
-    window.addEventListener("rm-sync", reloadPages);
+    const onSync = () => {
+      reloadPages().catch(() => {});
+    };
+    window.addEventListener("rm-sync", onSync);
     return () => {
       reloadRequestRef.current += 1;
-      window.removeEventListener("rm-sync", reloadPages);
+      window.removeEventListener("rm-sync", onSync);
     };
   }, [doc.status, reloadPages]);
+
+  // Drop cached pictures whose versioned addresses are no longer current.
+  useEffect(() => {
+    const urls = new Set(doc.pages.map((page) => page.svgUrl));
+    for (const url of svgPromises.current.keys()) {
+      if (!urls.has(url)) svgPromises.current.delete(url);
+    }
+  }, [doc.pages]);
 
   // Keep the URL page parameter in sync.
   useEffect(() => {
@@ -1121,13 +1160,14 @@ export default function ViewerPage() {
     });
   }, [doc.status, pageNumber, history, location.pathname, location.search, location.state]);
 
-  // Reset scroll when switching page.
+  // Reset scroll only when another page is shown, not when its number shifts.
+  const shownPageKey = pageMeta ? pageMeta.id : pageNumber;
   useEffect(() => {
     const el = scrollerRef.current;
     if (!el) return;
     el.scrollTop = 0;
     el.scrollLeft = 0;
-  }, [pageNumber, id]);
+  }, [shownPageKey, id]);
 
   // Remember the last page, throttled, and flush when leaving the viewer.
   const flushProgress = useCallback(
@@ -1780,6 +1820,12 @@ export default function ViewerPage() {
         />
       )}
 
+      {textSaveError && doc.status === "ready" && (
+        <div className={styles.textAlert} role="alert">
+          {textSaveError}
+        </div>
+      )}
+
       {!overviewOpen && (
       <>
       <div
@@ -1836,6 +1882,7 @@ export default function ViewerPage() {
                         focusSignal={textFocusSignal}
                         onReady={setTextReady}
                         onHashChange={() => {}}
+                        onUnsavedChanges={handleUnsavedText}
                       />
                     </>
                   ) : (

@@ -221,6 +221,17 @@ function restoreSelection(flow, info) {
   flow.focus({ preventScroll: true });
 }
 
+function matchingParagraphIndex(previousParas, paras, targetIndex) {
+  const text = paragraphText(previousParas[targetIndex] || { runs: [] });
+  let best = -1;
+  for (let i = 0; i < paras.length; i++) {
+    if (paragraphText(paras[i]) !== text) continue;
+    if (best < 0 || Math.abs(i - targetIndex) < Math.abs(best - targetIndex)) best = i;
+  }
+  if (best >= 0) return best;
+  return Math.min(Math.max(0, targetIndex), paras.length - 1);
+}
+
 function replaceRangeInModel(paras, start, end, replacement) {
   // Replacement text may contain newlines; it becomes new paragraphs.
   const lines = String(replacement).replace(/\r\n?/g, "\n").split("\n");
@@ -304,6 +315,7 @@ export default function TextEditor({
   focusSignal = 0,
   onReady,
   onHashChange,
+  onUnsavedChanges,
 }) {
   const rootRef = useRef(null);
   const pageRef = useRef(null);
@@ -322,7 +334,14 @@ export default function TextEditor({
   const savingRef = useRef(false);
   const saveTimerRef = useRef(null);
   const conflictRef = useRef(false);
+  const closingRef = useRef(false);
+  const unsavedNotifiedRef = useRef(false);
+  const onHashChangeRef = useRef(onHashChange);
+  const onUnsavedRef = useRef(onUnsavedChanges);
   const selectionRef = useRef(null);
+
+  onHashChangeRef.current = onHashChange;
+  onUnsavedRef.current = onUnsavedChanges;
 
   const [loaded, setLoaded] = useState(null);
   const [activeIdx, setActiveIdx] = useState(-1);
@@ -446,66 +465,76 @@ export default function TextEditor({
     lastHistoryTimeRef.current = now;
   }, []);
 
-  const doSave = useCallback(async () => {
-    if (savingRef.current || conflictRef.current) return;
+  const doSave = useCallback(async (closing = false) => {
+    if (closing) closingRef.current = true;
+    if (saveTimerRef.current) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    if (savingRef.current || !dirtyRef.current) return;
     savingRef.current = true;
-    const sentVersion = versionRef.current;
-    const sentParas = cloneModel(modelRef.current);
-    setStatus("saving");
-    setSaveError("");
     try {
-      const response = await fetch(
-        `${API}/documents/${encodeURIComponent(docId)}/pages/${encodeURIComponent(pageId)}/text`,
-        {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            expectedHash: hashRef.current || "",
-            paragraphs: sentParas,
-          }),
-        }
-      );
-      if (response.status === 409) {
-        const body = await response.json().catch(() => ({}));
-        conflictRef.current = true;
-        setStatus("error");
-        setConflictMessage(
-          body.error ||
-            "This page has changed on the server. Reload to see the latest version."
-        );
-        setDialogOpen(true);
-        return;
-      }
-      if (!response.ok) {
-        const body = await response.json().catch(() => ({}));
-        setStatus("error");
-        setSaveError(body.error || "Could not save text.");
-        return;
-      }
-      const body = await response.json();
-      if (body && body.hash) {
-        hashRef.current = body.hash;
-        if (onHashChange) onHashChange(body.hash);
-      }
-      if (versionRef.current === sentVersion) {
-        dirtyRef.current = false;
-        setStatus("saved");
-      } else {
+      while (dirtyRef.current && !conflictRef.current) {
+        const sentVersion = versionRef.current;
+        const sentParas = cloneModel(modelRef.current);
         setStatus("saving");
-        window.setTimeout(() => {
-          if (!savingRef.current && !conflictRef.current) {
-            savingRef.current = false;
-            doSave();
+        setSaveError("");
+        try {
+          const response = await fetch(
+            `${API}/documents/${encodeURIComponent(docId)}/pages/${encodeURIComponent(pageId)}/text`,
+            {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                expectedHash: hashRef.current || "",
+                paragraphs: sentParas,
+              }),
+            }
+          );
+          if (response.status === 409) {
+            const body = await response.json().catch(() => ({}));
+            conflictRef.current = true;
+            setStatus("error");
+            setConflictMessage(
+              body.error ||
+                "This page has changed on the server. Reload to see the latest version."
+            );
+            if (!closingRef.current) setDialogOpen(true);
+            break;
           }
-        }, 30);
+          if (!response.ok) {
+            const body = await response.json().catch(() => ({}));
+            setStatus("error");
+            setSaveError(body.error || "Could not save text.");
+            break;
+          }
+          const body = await response.json();
+          if (body && body.hash) {
+            hashRef.current = body.hash;
+            if (onHashChangeRef.current) onHashChangeRef.current(body.hash);
+          }
+          if (versionRef.current === sentVersion) {
+            dirtyRef.current = false;
+            setStatus("saved");
+          }
+        } catch (err) {
+          setStatus("error");
+          setSaveError("Could not save text. Check your connection.");
+          break;
+        }
       }
-    } catch (err) {
-      setStatus("error");
-      setSaveError("Could not save text. Check your connection.");
     } finally {
       savingRef.current = false;
     }
-  }, [docId, pageId, onHashChange]);
+    if (
+      closingRef.current &&
+      (dirtyRef.current || conflictRef.current) &&
+      !unsavedNotifiedRef.current
+    ) {
+      unsavedNotifiedRef.current = true;
+      if (onUnsavedRef.current) onUnsavedRef.current();
+    }
+  }, [docId, pageId]);
 
   const scheduleSave = useCallback(
     (delay = 600) => {
@@ -548,6 +577,67 @@ export default function TextEditor({
     [noteModelChange]
   );
 
+  const applyLoadedText = useCallback(
+    (body, preserveSelection = false) => {
+      const flow = flowRef.current;
+      const previousParas = modelRef.current;
+      const selection =
+        preserveSelection && flow && document.activeElement === flow
+          ? selectionOffsets(flow)
+          : null;
+      const paras = normalizeParagraphs(body.paragraphs);
+      hashRef.current = body.hash || "";
+      editableRef.current = !!body.editable;
+      layoutRef.current = {
+        posX: typeof body.posX === "number" ? body.posX : -468,
+        posY: typeof body.posY === "number" ? body.posY : 234,
+        width: typeof body.width === "number" && body.width > 0 ? body.width : 936,
+      };
+      modelRef.current = paras;
+      historyRef.current = [cloneModel(paras)];
+      historyIndexRef.current = 0;
+      lastHistoryKindRef.current = "";
+      conflictRef.current = false;
+      dirtyRef.current = false;
+      versionRef.current += 1;
+      setStatus("idle");
+      setSaveError("");
+
+      if (preserveSelection && flow) {
+        renderModelTo(flow, paras);
+        if (selection) {
+          const startPara = matchingParagraphIndex(
+            previousParas,
+            paras,
+            selection.startPara
+          );
+          const endPara =
+            selection.endPara === selection.startPara
+              ? startPara
+              : matchingParagraphIndex(
+                  previousParas,
+                  paras,
+                  selection.endPara
+                );
+          restoreSelection(flow, { ...selection, startPara, endPara });
+          syncActiveFromSelection();
+        }
+        updateHandleSoon();
+        updateCaretSoon();
+      } else {
+        activeRef.current = -1;
+        setActiveIdx(-1);
+        setMenuOpen(false);
+        setDialogOpen(false);
+        setLoaded({ editable: editableRef.current, rev: Date.now() });
+      }
+      if (editableRef.current && onHashChangeRef.current && body.hash) {
+        onHashChangeRef.current(body.hash);
+      }
+    },
+    [syncActiveFromSelection, updateHandleSoon, updateCaretSoon]
+  );
+
   const loadText = useCallback(async () => {
     try {
       const response = await fetch(
@@ -558,41 +648,17 @@ export default function TextEditor({
         setLoaded({ editable: false });
         return;
       }
-      const body = await response.json();
-      hashRef.current = body.hash || "";
-      editableRef.current = !!body.editable;
-      layoutRef.current = {
-        posX: typeof body.posX === "number" ? body.posX : -468,
-        posY: typeof body.posY === "number" ? body.posY : 234,
-        width: typeof body.width === "number" && body.width > 0 ? body.width : 936,
-      };
-      const paras = normalizeParagraphs(body.paragraphs);
-      modelRef.current = paras;
-      historyRef.current = [cloneModel(paras)];
-      historyIndexRef.current = 0;
-      lastHistoryKindRef.current = "";
-      activeRef.current = -1;
-      setActiveIdx(-1);
-      setMenuOpen(false);
-      setDialogOpen(false);
-      conflictRef.current = false;
-      dirtyRef.current = false;
-      versionRef.current = 0;
-      setStatus("idle");
-      setSaveError("");
-      setLoaded({
-        editable: !!body.editable,
-        rev: Date.now(),
-      });
-      if (body.editable && onHashChange && body.hash) onHashChange(body.hash);
+      applyLoadedText(await response.json());
     } catch (err) {
       setLoaded({ editable: false });
     }
-  }, [docId, pageId, onHashChange]);
+  }, [docId, pageId, applyLoadedText]);
 
   // Load text when the page changes.
   useEffect(() => {
     let cancelled = false;
+    closingRef.current = false;
+    unsavedNotifiedRef.current = false;
     dirtyRef.current = false;
     setLoaded(null);
     setStatus("idle");
@@ -608,36 +674,23 @@ export default function TextEditor({
           return;
         }
         const body = await response.json();
-        if (cancelled) return;
-        hashRef.current = body.hash || "";
-        editableRef.current = !!body.editable;
-        layoutRef.current = {
-          posX: typeof body.posX === "number" ? body.posX : -468,
-          posY: typeof body.posY === "number" ? body.posY : 234,
-          width: typeof body.width === "number" && body.width > 0 ? body.width : 936,
-        };
-        const paras = normalizeParagraphs(body.paragraphs);
-        modelRef.current = paras;
-        historyRef.current = [cloneModel(paras)];
-        historyIndexRef.current = 0;
-        lastHistoryKindRef.current = "";
-        activeRef.current = -1;
-        setLoaded({ editable: !!body.editable, rev: Date.now() });
-        if (body.editable && onHashChange && body.hash) onHashChange(body.hash);
+        if (!cancelled) applyLoadedText(body);
       } catch (err) {
         if (!cancelled) setLoaded({ editable: false, rev: Date.now() });
       }
     })();
     return () => {
       cancelled = true;
+      closingRef.current = true;
       if (saveTimerRef.current) {
         window.clearTimeout(saveTimerRef.current);
         saveTimerRef.current = null;
       }
+      if (dirtyRef.current || savingRef.current) doSave(true);
       if (onReady) onReady(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [docId, pageId]);
+  }, [docId, pageId, doSave]);
 
   // Show edits from another device only when nothing local is waiting to save.
   useEffect(() => {
@@ -667,30 +720,7 @@ export default function TextEditor({
         const body = await response.json();
         if (isStale() || !body.editable) return;
         if ((body.hash || "") === hashRef.current) return;
-
-        const paras = normalizeParagraphs(body.paragraphs);
-        hashRef.current = body.hash || "";
-        layoutRef.current = {
-          posX: typeof body.posX === "number" ? body.posX : -468,
-          posY: typeof body.posY === "number" ? body.posY : 234,
-          width: typeof body.width === "number" && body.width > 0 ? body.width : 936,
-        };
-        modelRef.current = paras;
-        historyRef.current = [cloneModel(paras)];
-        historyIndexRef.current = 0;
-        lastHistoryKindRef.current = "";
-        setStatus("idle");
-        setSaveError("");
-
-        const flow = flowRef.current;
-        if (flow) {
-          const selection =
-            document.activeElement === flow ? selectionOffsets(flow) : null;
-          renderModelTo(flow, paras);
-          if (selection) restoreSelection(flow, selection);
-        }
-        updateHandleSoon();
-        updateCaretSoon();
+        applyLoadedText(body, true);
       } catch (err) {
         // Keep the current text when the refresh itself cannot be loaded.
       }
@@ -701,7 +731,7 @@ export default function TextEditor({
       cancelled = true;
       window.removeEventListener("rm-sync", onSync);
     };
-  }, [docId, pageId, updateHandleSoon, updateCaretSoon]);
+  }, [docId, pageId, applyLoadedText]);
 
   // Render the loaded model into the contenteditable flow.
   useLayoutEffect(() => {
@@ -1169,13 +1199,7 @@ export default function TextEditor({
   };
 
   const reloadConflict = async () => {
-    conflictRef.current = false;
-    setDialogOpen(false);
     await loadText();
-    if (flowRef.current) {
-      renderModelTo(flowRef.current, modelRef.current);
-      if (onReady) onReady(true);
-    }
   };
 
   if (!loaded || !loaded.editable) {
