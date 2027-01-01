@@ -250,10 +250,12 @@ async def main(base_url):
                 await api_json(page, f"/ui/api/documents/{temp_doc_id}", method="DELETE")
 
         # --- page.thumb ---
-        thumb = await api_text(page, f"/ui/api/documents/{action['id']}/thumbnail?page=2")
+        action_pages = await api_json(page, f"/ui/api/documents/{action['id']}/pages")
+        thumb_url = action_pages["body"]["pages"][1]["thumbnailUrl"]
+        thumb = await api_text(page, thumb_url)
         thumb2 = await api_text(
             page,
-            f"/ui/api/documents/{action['id']}/thumbnail?page=2",
+            thumb_url,
             headers={"If-None-Match": thumb["headers"].get("etag", "")},
         )
         check(

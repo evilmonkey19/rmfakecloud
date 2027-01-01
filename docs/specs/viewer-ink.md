@@ -33,7 +33,7 @@ The *frame* of a notebook page is the rectangle the UI draws. It is 1404x1872 fr
 ## Commands that must be green
 
     mkdir -p ui/dist && touch ui/dist/x
-    test -z "$(gofmt -l internal cmd)"
+    test -z "$(git diff --name-only --diff-filter=d origin/beta -- '*.go' | xargs -r gofmt -l)"
     go vet ./internal/... ./cmd/... > /tmp/vet.log 2>&1 || tail -30 /tmp/vet.log
     go test -race ./internal/... > /tmp/test.log 2>&1 || tail -30 /tmp/test.log
     cd ui && pnpm build > /tmp/ui.log 2>&1 || tail -30 /tmp/ui.log

@@ -21,6 +21,17 @@ import (
 
 const immutableCache = "private, max-age=31536000, immutable"
 
+// rendererVersion must change when rendering changes the page output.
+const rendererVersion = "1"
+
+func pageVersion(entry *models.HashEntry) string {
+	inkHash := "none"
+	if entry != nil {
+		inkHash = entry.Hash
+	}
+	return sha256Hex(rendererVersion + "|" + inkHash)
+}
+
 type apiPage struct {
 	ID           string   `json:"id"`
 	Index        int      `json:"index"`
@@ -192,6 +203,7 @@ func (app *ReactAppWrapper) buildAPIPage(ctx *pageContext, p docview.Page) apiPa
 	}
 	escapedDoc := url.PathEscape(ctx.docid)
 	escapedPage := url.PathEscape(p.ID)
+	version := pageVersion(app.findRMEntry(ctx.doc, ctx.docid, p.ID, p.Index))
 	ap := apiPage{
 		ID:           p.ID,
 		Index:        p.Index,
@@ -200,8 +212,8 @@ func (app *ReactAppWrapper) buildAPIPage(ctx *pageContext, p docview.Page) apiPa
 		Tags:         tags,
 		Redir:        p.Redir,
 		HasInk:       app.pageHasInk(ctx, p),
-		SVGURL:       "/ui/api/documents/" + escapedDoc + "/pages/" + escapedPage + ".svg",
-		ThumbnailURL: "/ui/api/documents/" + escapedDoc + "/thumbnail?page=" + strconv.Itoa(p.Index+1),
+		SVGURL:       "/ui/api/documents/" + escapedDoc + "/pages/" + escapedPage + ".svg?v=" + version,
+		ThumbnailURL: "/ui/api/documents/" + escapedDoc + "/thumbnail?page=" + strconv.Itoa(p.Index+1) + "&v=" + version,
 	}
 	if isPDFLike(ctx.content.FileType) {
 		if pdfPage, ok := pagePDFNumber(ctx.content, p); ok {
@@ -243,9 +255,10 @@ func (app *ReactAppWrapper) listDocumentPages(c *gin.Context) {
 	for _, p := range ctx.content.Pages {
 		resp.Pages = append(resp.Pages, app.buildAPIPage(ctx, p))
 	}
-	etag := ctx.contentHash + "-pages"
+	body := mustJSON(resp)
+	etag := sha256Hex(string(body))
 	c.Header("Cache-Control", "private, no-cache")
-	if writeETagBody(c, etag, "application/json; charset=utf-8", mustJSON(resp)) {
+	if writeETagBody(c, etag, "application/json; charset=utf-8", body) {
 		return
 	}
 }
@@ -316,6 +329,7 @@ func (app *ReactAppWrapper) getPageSVG(c *gin.Context) {
 	entry := app.findRMEntry(ctx.doc, ctx.docid, page.ID, page.Index)
 	var svg []byte
 	etag := ""
+	version := pageVersion(entry)
 	if entry != nil {
 		data, err := app.readBlob(ctx.uid, entry.Hash)
 		if err != nil {
@@ -336,16 +350,20 @@ func (app *ReactAppWrapper) getPageSVG(c *gin.Context) {
 		if transparent {
 			mode = "tr"
 		}
-		etag = entry.Hash + "-" + mode
+		etag = version + "-" + mode
 	} else {
 		svg = rmrender.RenderBlank(opts)
 		mode := "bg"
 		if transparent {
 			mode = "tr"
 		}
-		etag = ctx.contentHash + "-blank-" + mode
+		etag = version + "-blank-" + mode
 	}
-	c.Header("Cache-Control", immutableCache)
+	cacheControl := "private, no-cache"
+	if c.Query("v") == version {
+		cacheControl = immutableCache
+	}
+	c.Header("Cache-Control", cacheControl)
 	writeETagBody(c, etag, "image/svg+xml; charset=utf-8", svg)
 }
 
@@ -396,6 +414,7 @@ func (app *ReactAppWrapper) getDocumentThumbnail(c *gin.Context) {
 		entry := app.findRMEntry(ctx.doc, ctx.docid, page.ID, page.Index)
 		var svg []byte
 		etag := ""
+		version := pageVersion(entry)
 		if entry != nil {
 			data, err := app.readBlob(ctx.uid, entry.Hash)
 			if err != nil {
@@ -412,12 +431,16 @@ func (app *ReactAppWrapper) getDocumentThumbnail(c *gin.Context) {
 					return
 				}
 			}
-			etag = entry.Hash + "-thumb"
+			etag = version + "-thumb"
 		} else {
 			svg = rmrender.RenderBlank(opts)
-			etag = ctx.contentHash + "-blank-thumb"
+			etag = version + "-blank-thumb"
 		}
-		c.Header("Cache-Control", immutableCache)
+		cacheControl := "private, no-cache"
+		if c.Query("v") == version {
+			cacheControl = immutableCache
+		}
+		c.Header("Cache-Control", cacheControl)
 		writeETagBody(c, etag, "image/svg+xml; charset=utf-8", svg)
 		return
 	}
@@ -456,8 +479,8 @@ func (app *ReactAppWrapper) getDocumentThumbnail(c *gin.Context) {
 		InkURL:     ap.SVGURL,
 		HasInk:     ap.HasInk,
 	}
-	etag := sha256Hex(ctx.contentHash + "|" + payloadHash + "|" + rmHash + "|" + strconv.Itoa(pdfPage) + "|" + kind)
-	c.Header("Cache-Control", immutableCache)
+	etag := sha256Hex(ctx.contentHash + "|" + payloadHash + "|" + rmHash + "|" + strconv.Itoa(pdfPage) + "|" + kind + "|" + pageVersion(rmEntry))
+	c.Header("Cache-Control", "private, no-cache")
 	writeETagBody(c, etag, "application/json; charset=utf-8", mustJSON(resp))
 }
 
