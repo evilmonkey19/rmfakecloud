@@ -44,12 +44,12 @@ One commit each. After every step the commands are green.
 
 | # | Step | Criteria | Test |
 |---|---|---|---|
-| 1 | `Hub.Subscribe` | 1, 2, 4 | `internal/app/hub/subscribe_test.go`, hidden |
-| 2 | Route, login, ping | 1, 2, 3 | `internal/ui/events_test.go`, hidden |
-| 3 | End of the stream: tab closed, server stop, token, one hour | 5, 6 | `internal/ui/events_end_test.go`, hidden |
-| 4 | Connection in the browser, and the library | 7, 10, 11 | `test/e2e/live.py`, hidden |
-| 5 | Tags, trash and search | 7 | `test/e2e/live.py`, hidden |
-| 6 | The open document | 8, 9 | `test/e2e/live_viewer.py`, hidden |
+| 1 | `Hub.Subscribe` | 1, 2, 4 | `internal/app/hub/subscribe_test.go`, `subscribe_hidden_test.go` |
+| 2 | Route, login, ping | 1, 2, 3 | `internal/ui/events_test.go`, `events_hidden_test.go` |
+| 3 | End of the stream: tab closed, server stop, token, one hour | 5, 6 | `internal/ui/events_end_test.go`, `events_end_hidden_test.go`, `internal/app/stop_test.go`, `stop_hidden_test.go` |
+| 4 | Connection in the browser, and the library | 7, 10, 11 | `test/e2e/live.py`, `live_hidden.py`, `live_dialogs.py` |
+| 5 | Tags, trash and search | 7 | `test/e2e/live_pages.py`, `live_pages_hidden.py` |
+| 6 | The open document | 8, 9 | `test/e2e/live_viewer.py`, `live_viewer_hidden.py`, `live_overview_hidden.py`, `live_keep.py`, `live_keep_hidden.py`, `live_first.py`, `live_back_hidden.py` |
 
 ## Push
 
