@@ -9,6 +9,7 @@ import styles from "./TextEditor.module.scss";
 
 const API = "/ui/api";
 const PAGE_W = 1404;
+const DEFAULT_FRAME = { x: 0, y: 0, width: PAGE_W, height: 1872 };
 const TEXT_OFFSET_X = 103;
 const TEXT_OFFSET_Y = 37;
 const TEXT_BASELINE_NUDGE = 2.4;
@@ -299,6 +300,7 @@ export default function TextEditor({
   docId,
   pageId,
   pageWidth,
+  frame = DEFAULT_FRAME,
   focusSignal = 0,
   onReady,
   onHashChange,
@@ -331,7 +333,7 @@ export default function TextEditor({
   const [conflictMessage, setConflictMessage] = useState("");
   const [caret, setCaret] = useState(null);
 
-  const scale = pageWidth / PAGE_W;
+  const scale = pageWidth / frame.width;
   const flowLeft = PAGE_W / 2 + layoutRef.current.posX + TEXT_OFFSET_X;
   const flowTop = layoutRef.current.posY + TEXT_OFFSET_Y + TEXT_BASELINE_NUDGE;
   const flowWidth = layoutRef.current.width || 936;
@@ -1141,7 +1143,9 @@ export default function TextEditor({
       <div
         ref={pageRef}
         className={styles.page}
-        style={{ transform: `scale(${scale})` }}
+        style={{
+          transform: `scale(${scale}) translate(${-frame.x}px, ${-frame.y}px)`,
+        }}
       >
         <div
           ref={flowRef}

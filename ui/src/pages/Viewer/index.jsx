@@ -34,6 +34,22 @@ import styles from "./Viewer.module.scss";
 
 const API = "/ui/api";
 const THROTTLE_MS = 800;
+const DEFAULT_FRAME = { x: 0, y: 0, width: 1404, height: 1872 };
+
+function frameFromSvg(svg) {
+  const match = svg.match(/<svg\b[^>]*\bviewBox="([^"]+)"/);
+  if (!match) return DEFAULT_FRAME;
+  const parts = match[1].trim().split(/[\s,]+/).map(Number);
+  if (
+    parts.length !== 4 ||
+    !parts.every(Number.isFinite) ||
+    parts[2] <= 0 ||
+    parts[3] <= 0
+  ) {
+    return DEFAULT_FRAME;
+  }
+  return { x: parts[0], y: parts[1], width: parts[2], height: parts[3] };
+}
 
 function computeBaseWidth() {
   if (typeof window === "undefined") return 837;
@@ -749,6 +765,13 @@ export default function ViewerPage() {
   const notePage = viewerKind === "pdf" && pageMeta && pageMeta.pdfPage == null;
   const renderWidth = Math.max(120, baseWidth * zoom);
   const pageWidth = renderWidth;
+  const pageFrame = useMemo(
+    () =>
+      pageSvg.svg && pageSvg.url === pageMeta?.svgUrl
+        ? frameFromSvg(pageSvg.svg)
+        : DEFAULT_FRAME,
+    [pageSvg, pageMeta?.svgUrl]
+  );
 
   // Fetch an SVG once and keep it for neighbour preloading.
   const fetchSvg = useCallback((url) => {
@@ -1758,6 +1781,7 @@ export default function ViewerPage() {
                         docId={id}
                         pageId={pageMeta.id}
                         pageWidth={pageWidth}
+                        frame={pageFrame}
                         focusSignal={textFocusSignal}
                         onReady={setTextReady}
                         onHashChange={() => {}}

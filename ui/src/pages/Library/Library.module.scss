@@ -454,6 +454,10 @@
     object-fit: cover;
   }
 
+  > img[src*='/thumbnail'] {
+    object-fit: contain;
+  }
+
   :global(.react-pdf__Document),
   :global(.react-pdf__Page) {
     width: 100% !important;

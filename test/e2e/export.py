@@ -388,7 +388,9 @@ async def main():
                 and len(nb_pages) == 3
                 and "Typed v6 export text" in nb_text0
                 and nb_ink > 0
-                and all(p["rect"][2:] == (445.0, 594.0) for p in nb_pages)
+                # The stroke starts at y = -20 and is 2 wide, so the frame is 1404x1893; the blank page does not grow.
+                and all(abs(p["rect"][2] - 445.5) < 0.1 and abs(p["rect"][3] - 600.7) < 0.1 for p in nb_pages[:2])
+                and nb_pages[2]["rect"][2:] == (445.0, 594.0)
             )
             note(
                 f"Right-clicked the 3-page notebook and chose `Export`; after {dialog_opened_ms} ms an Export dialog "
