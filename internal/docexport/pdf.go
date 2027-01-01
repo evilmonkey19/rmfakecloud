@@ -201,19 +201,22 @@ func addText(cc *contentstream.ContentCreator, font *pdf.PdfFont, fontName strin
 	cc.Add_ET()
 }
 
-func (b *pdfBuilder) appendPageOps(page *pdf.PdfPage, g *rmrender.Graphics, pageW, pageH float64, original string) error {
-	ratio := pageH / pageW
-	var scale float64
-	if ratio < 1.33 {
-		scale = pageW / deviceWidth
-	} else {
-		scale = pageH / deviceHeight
+func pageScale(pageW, pageH float64) float64 {
+	if pageH/pageW < 1.33 {
+		return pageW / deviceWidth
 	}
+	return pageH / deviceHeight
+}
+
+func (b *pdfBuilder) appendPageOps(page *pdf.PdfPage, g *rmrender.Graphics, pageW, pageH, scale, originX, originY float64, original string) error {
 	if len(g.HighlightRects) > 0 || len(g.Highlights) > 0 || len(g.Texts) > 0 || len(g.Inks) > 0 {
 		b.ensureFonts(page)
 	}
 	cc := contentstream.NewContentCreator()
 	cc.Add_q()
+	if originX != 0 || originY != 0 {
+		cc.Add_cm(1, 0, 0, 1, -originX*scale, originY*scale)
+	}
 	for _, rc := range g.HighlightRects {
 		r, gr, bl := hexRGB(rc.Color)
 		cc.Add_rg(r, gr, bl)
@@ -346,7 +349,7 @@ func (d *Document) renderPDF(ctx context.Context, rng Range, out io.Writer, prog
 			if err != nil {
 				return fmt.Errorf("could not read PDF page: %w", err)
 			}
-			if err := b.appendPageOps(srcPage, g, pageW, pageH, original); err != nil {
+			if err := b.appendPageOps(srcPage, g, pageW, pageH, pageScale(pageW, pageH), 0, 0, original); err != nil {
 				return err
 			}
 			if err := b.creator.AddPage(srcPage); err != nil {
@@ -354,12 +357,18 @@ func (d *Document) renderPDF(ctx context.Context, rng Range, out io.Writer, prog
 			}
 		} else {
 			// Blank notebook/epub page at the device aspect ratio.
-			b.creator.SetPageSize(creator.PageSize{notebookWidth, notebookHeight})
+			scale := notebookHeight / deviceHeight
+			pageW, pageH := notebookWidth, notebookHeight
+			if g.X != 0 || g.Y != 0 || g.Width != rmrender.PageWidth || g.Height != rmrender.PageHeight {
+				pageW = float64(g.Width) * scale
+				pageH = float64(g.Height) * scale
+			}
+			b.creator.SetPageSize(creator.PageSize{pageW, pageH})
 			newPage := b.creator.NewPage()
 			mbox, _ := newPage.GetMediaBox()
-			pageW := mbox.Urx - mbox.Llx
-			pageH := mbox.Ury - mbox.Lly
-			if err := b.appendPageOps(newPage, g, pageW, pageH, ""); err != nil {
+			pageW = mbox.Urx - mbox.Llx
+			pageH = mbox.Ury - mbox.Lly
+			if err := b.appendPageOps(newPage, g, pageW, pageH, scale, float64(g.X), float64(g.Y), ""); err != nil {
 				return err
 			}
 		}
