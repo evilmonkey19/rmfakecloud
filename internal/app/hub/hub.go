@@ -28,6 +28,10 @@ type Hub struct {
 	additions     chan *wsClient
 	removals      chan *wsClient
 	notifications chan notification
+
+	subscribers  map[string]map[*subscriber]struct{}
+	subscribes   chan *subscriber
+	unsubscribes chan *subscriber
 }
 
 // DocumentNotification notification of something
@@ -174,6 +178,16 @@ func (h *Hub) send(n notification) {
 	msg := n.msg
 	log.Info("Broadcast notification, for all devices of  uid:", uid, " id ", n.msg.Message.MessageID3)
 
+	switch msg.Message.Attributes.Event {
+	case messages.SyncCompletedEvent, messages.DocAddedEvent, messages.DocDeletedEvent:
+		for sub := range h.subscribers[uid] {
+			select {
+			case sub.events <- struct{}{}:
+			default:
+			}
+		}
+	}
+
 	if clients, ok := h.userClients[uid]; ok {
 		for c := range clients {
 			if c.deviceID == n.from || (n.to != "" && c.deviceID != n.to) {
@@ -206,9 +220,30 @@ func NewHub() *Hub {
 		additions:     make(chan *wsClient),
 		removals:      make(chan *wsClient),
 		notifications: make(chan notification, 5),
+
+		subscribers:  make(map[string]map[*subscriber]struct{}),
+		subscribes:   make(chan *subscriber),
+		unsubscribes: make(chan *subscriber),
 	}
 	go h.start()
 	return &h
+}
+
+type subscriber struct {
+	uid    string
+	events chan struct{}
+}
+
+// Subscribe gives the sync events of one user and a function to stop them.
+func (h *Hub) Subscribe(uid string) (<-chan struct{}, func()) {
+	sub := &subscriber{
+		uid:    uid,
+		events: make(chan struct{}, 1),
+	}
+	h.subscribes <- sub
+	return sub.events, func() {
+		h.unsubscribes <- sub
+	}
 }
 
 func (h *Hub) removeClient(c *wsClient) {
@@ -241,6 +276,26 @@ func (h *Hub) start() {
 		case c := <-h.notifications:
 			log.Info("hub: dispatching notification")
 			h.send(c)
+		case sub := <-h.subscribes:
+			subs, ok := h.subscribers[sub.uid]
+			if !ok {
+				subs = make(map[*subscriber]struct{})
+				h.subscribers[sub.uid] = subs
+			}
+			subs[sub] = struct{}{}
+		case sub := <-h.unsubscribes:
+			subs, ok := h.subscribers[sub.uid]
+			if !ok {
+				continue
+			}
+			if _, ok := subs[sub]; !ok {
+				continue
+			}
+			delete(subs, sub)
+			close(sub.events)
+			if len(subs) == 0 {
+				delete(h.subscribers, sub.uid)
+			}
 		}
 	}
 }
