@@ -99,6 +99,7 @@ export default function SearchPage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [revision, setRevision] = useState(0);
   const aliveRef = useRef(true);
 
   useEffect(() => {
@@ -106,6 +107,12 @@ export default function SearchPage() {
     return () => {
       aliveRef.current = false;
     };
+  }, []);
+
+  useEffect(() => {
+    const onSync = () => setRevision((value) => value + 1);
+    window.addEventListener("rm-sync", onSync);
+    return () => window.removeEventListener("rm-sync", onSync);
   }, []);
 
   useEffect(() => {
@@ -140,7 +147,7 @@ export default function SearchPage() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [query]);
+  }, [query, revision]);
 
   const results = data?.results || [];
   const named = results.filter((item) => item.kind !== "content");
